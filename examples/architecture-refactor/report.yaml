@@ -1,0 +1,84 @@
+title: Extract retry queue into dedicated worker
+summary: Moves exponential-backoff retries out of the HTTP request handler into an async worker queue.
+template: session
+
+session:
+  agent: antigravity
+  task: Decouple webhook delivery retries from synchronous HTTP handler latency.
+  verdict: verified
+  risks:
+    - Pending in-flight retries are held in memory unless Redis persistence is enabled.
+  gaps:
+    - Load test was run against a local mock receiver, not staging.
+
+sections:
+  - type: article
+    title: Outcome & decisions
+    bullets:
+      - API handler now enqueues delivery jobs and responds immediately with 202 Accepted.
+      - Worker retries up to 3 times with jittered backoff before dead-lettering.
+    callouts:
+      - kind: impact
+        text: P95 webhook ingress latency dropped from 420ms to 18ms under simulated downstream timeouts.
+      - kind: decision
+        text: Used bounded in-process queue first to keep deployment single-binary; interface allows Redis swap later.
+
+  - type: metrics
+    title: Latency & throughput impact
+    items:
+      - name: Ingress P95 latency
+        before: 420
+        after: 18
+        unit: ms
+        better: lower
+        target: 50
+      - name: Successful deliveries under 10% timeout
+        before: 89.2
+        after: 99.6
+        unit: "%"
+        better: higher
+        target: 99
+
+  - type: diagram-compare
+    title: Architecture & request sequence
+    kind: sequence
+    summary: Synchronous retry blocking moved out of the ingress handler into the background worker.
+    before:
+      format: mermaid
+      note: Request thread blocked during retries.
+      code: |
+        sequenceDiagram
+          participant C as Client
+          participant API as WebhookHandler
+          participant WH as TargetURL
+          C->>API: POST /deliver
+          API->>WH: send()
+          WH-->>API: 504 Timeout
+          API->>WH: retry()
+          API-->>C: 200 / 502 (slow)
+    after:
+      format: mermaid
+      note: Handler acknowledges immediately; worker handles backoff retries.
+      code: |
+        sequenceDiagram
+          participant C as Client
+          participant API as WebhookHandler
+          participant Q as RetryQueue
+          participant W as Worker
+          participant WH as TargetURL
+          C->>API: POST /deliver
+          API->>Q: enqueue(job)
+          API-->>C: 202 Accepted
+          Q->>W: pop(job)
+          W->>WH: send() + backoff retry
+
+  - type: test-results
+    title: Verification
+    items:
+      - name: Unit & queue backoff tests
+        status: passed
+        command: bun test tests/queue.test.ts
+        exitCode: 0
+        durationMs: 142
+        source: collected
+        detail: 12 passed, 0 failed

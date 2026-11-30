@@ -1,12 +1,19 @@
 ---
 name: show-me
-description: Present requested before-and-after visual or media evidence, Git changes, repository structure, metrics, and verification in an interactive offline HTML report.
+description: Generate a standardized offline HTML review report of an agent session with real verification checks, metrics, before/after media, Mermaid diagrams, and a changed-file tree.
 compatibility: Requires the showme CLI on PATH.
 ---
 
 # Show Me
 
-1. Run `showme --help` and use a built-in command for a single comparison or repository view.
-2. For a compound report, write a YAML manifest with a title, a short outcome summary, and built-in sections. Use `showme help <section-type>` for section fields or `showme schema` for the whole schema. Reference local files and put the strongest evidence first.
-3. For before-and-after captures, task-scoped Git changes, or verification, follow the [evidence guide](references/evidence.md).
-4. Run `showme render <manifest> --open` for a compound report. Check that its evidence loads and its sections describe the requested scope. Return the generated `index.html` path and state any gaps in the evidence.
+1. Run real checks with the CLI so results carry exit codes and logs:
+   `showme verify --cmd "<command>" --name "<label>" --out .showme/checks.json --append`
+2. For a single comparison or view, run `showme diff`, `showme image`, `showme video`, `showme audio`, `showme tree`, or `showme worktrees`.
+3. For a session review, write `report.yaml` using the canonical `session` template (`showme schema` or `showme help <section>` for fields):
+   - Include `session` (`task`, `verdict`, `risks`, `gaps`).
+   - Add `article` (`bullets`, `callouts`) for concise outcome/impact.
+   - Reference `.showme/checks.json` in `test-results` (`checksFile`) and use `metrics` with `better: lower|higher` when measured.
+   - Add `image-compare` / `video-compare` / `audio-compare` for UI or runtime impact, following [references/evidence.md](references/evidence.md).
+   - Add `diagram-compare` or `diagram` (Mermaid `architecture`, `sequence`, `data-flow`, `state`) for structural, API, or flow changes.
+   - Add `git-diff` with `annotations` explaining *why* key files changed.
+4. Run `showme render report.yaml --open` (or `--no-open` headless). Return the generated `index.html` path and state any gaps.
