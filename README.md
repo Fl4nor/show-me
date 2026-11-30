@@ -1,19 +1,18 @@
 # Show Me
 
-Turn AI agent work into a single, scannable offline HTML review report with verification proof, before/after media, Mermaid diagrams, and a changed-file tree.
+Low-cognitive-load offline HTML review reports for AI agent sessions—verification proof, before/after media, Mermaid diagrams, and a changed-file tree.
 
-## Install
+## Setup
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Fl4nor/show-me/main/install.sh | sh
 showme install-skill
 ```
 
-From source (requires [Bun](https://bun.sh) 1.4+):
+From source ([Bun](https://bun.sh) 1.4+):
 
 ```sh
-bun install --frozen-lockfile
-bun run build
+bun install --frozen-lockfile && bun run build
 cp dist/showme "$HOME/.local/bin/showme"
 ```
 
@@ -31,16 +30,21 @@ showme worktrees
 showme hub
 ```
 
-- `showme render` defaults to the canonical `session` layout (verdict strip, checks, metrics, media, diagrams, changed-file tree). Set `template: custom` to keep custom section order.
-- Use `showme help <section-type>` or `showme schema` for manifest fields.
-- Reports write to `.showme/reports/` and update `.showme/index.html`.
+- `showme render` uses the canonical `session` layout by default (`template: custom` keeps custom order).
+- `showme help <section-type>` and `showme schema` print manifest fields.
+- Output goes to `.showme/reports/` and updates `.showme/index.html`.
 
-## Development
+## Release
+
+Push a version tag to build and publish Linux/macOS binaries and checksums via [GitHub Actions](.github/workflows/release.yml):
 
 ```sh
-bun run check
-bun test
-bun run build
+git tag v0.1.0
+git push origin main --tags
 ```
+
+## Sponsor
+
+If this saves you review time, you can sponsor development on [GitHub Sponsors](https://github.com/sponsors/Fl4nor).
 
 [MIT License](LICENSE)
