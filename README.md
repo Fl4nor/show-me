@@ -2,6 +2,14 @@
 
 Low-cognitive-load offline HTML review reports for AI agent sessions—verification proof, before/after media, Mermaid diagrams, and a changed-file tree.
 
+![Show Me example report](examples/session-review/demo.gif)
+
+Try the [session review example](examples/session-review/report.yaml):
+
+```sh
+showme render examples/session-review/report.yaml --open
+```
+
 ## Setup
 
 ```sh

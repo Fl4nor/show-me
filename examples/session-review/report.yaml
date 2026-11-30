@@ -1,5 +1,5 @@
 title: Extract retry queue into dedicated worker
-summary: Moves exponential-backoff retries out of the HTTP request handler into an async worker queue.
+summary: Moves exponential-backoff retries out of the HTTP ingress handler into an async worker queue and surfaces queue state in the delivery inspector.
 template: session
 
 session:
@@ -15,16 +15,35 @@ sections:
   - type: article
     title: Outcome & decisions
     bullets:
-      - API handler now enqueues delivery jobs and responds immediately with 202 Accepted.
+      - API handler enqueues delivery jobs and responds immediately with 202 Accepted.
       - Worker retries up to 3 times with jittered backoff before dead-lettering.
+      - Delivery inspector surfaces live queue depth and per-attempt backoff state.
     callouts:
       - kind: impact
         text: P95 webhook ingress latency dropped from 420ms to 18ms under simulated downstream timeouts.
       - kind: decision
-        text: Used bounded in-process queue first to keep deployment single-binary; interface allows Redis swap later.
+        text: Used a bounded in-process queue first to keep deployment single-binary; interface allows Redis swap later.
+
+  - type: test-results
+    title: Verification
+    items:
+      - name: Unit & queue backoff tests
+        status: passed
+        command: bun test tests/queue.test.ts
+        exitCode: 0
+        durationMs: 142
+        source: collected
+        detail: 12 passed, 0 failed
+      - name: Typecheck
+        status: passed
+        command: bun run check
+        exitCode: 0
+        durationMs: 680
+        source: collected
+        detail: 0 errors
 
   - type: metrics
-    title: Latency & throughput impact
+    title: Latency & delivery impact
     items:
       - name: Ingress P95 latency
         before: 420
@@ -39,8 +58,15 @@ sections:
         better: higher
         target: 99
 
+  - type: image-compare
+    title: Delivery inspector UI
+    before: before.png
+    after: after.png
+    beforeNote: Synchronous requests stall in pending state with no retry visibility.
+    afterNote: Immediate 202 acknowledgement with live retry attempt and backoff badges.
+
   - type: diagram-compare
-    title: Architecture & request sequence
+    title: Request & retry sequence
     kind: sequence
     summary: Synchronous retry blocking moved out of the ingress handler into the background worker.
     before:
@@ -71,14 +97,3 @@ sections:
           API-->>C: 202 Accepted
           Q->>W: pop(job)
           W->>WH: send() + backoff retry
-
-  - type: test-results
-    title: Verification
-    items:
-      - name: Unit & queue backoff tests
-        status: passed
-        command: bun test tests/queue.test.ts
-        exitCode: 0
-        durationMs: 142
-        source: collected
-        detail: 12 passed, 0 failed
