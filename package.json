@@ -1,6 +1,6 @@
 {
   "name": "show-me",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
   "scripts": {
     "test": "bun test",
     "check": "tsc --noEmit",
-    "build": "bun build --compile ./packages/cli/bin.ts --outfile dist/showme"
+    "build": "bun build --compile --minify ./packages/cli/bin.ts --outfile dist/showme"
   },
   "dependencies": {
     "beautiful-mermaid": "^1.1.3",

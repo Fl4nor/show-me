@@ -26,8 +26,17 @@ showme render examples/session-review/report.yaml --open
 
 ## Setup
 
+macOS, Linux, and Windows (Git Bash):
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Fl4nor/show-me/main/install.sh | sh
+showme install-skill
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/Fl4nor/show-me/main/install.ps1 | iex
 showme install-skill
 ```
 

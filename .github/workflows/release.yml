@@ -15,17 +15,29 @@ jobs:
       matrix:
         include:
           - target: bun-linux-x64
-            name: showme-linux-x64
+            bin: showme
+            asset: showme-linux-x64.tar.gz
             os: ubuntu-latest
           - target: bun-linux-arm64
-            name: showme-linux-arm64
+            bin: showme
+            asset: showme-linux-arm64.tar.gz
             os: ubuntu-latest
           - target: bun-darwin-arm64
-            name: showme-darwin-arm64
+            bin: showme
+            asset: showme-darwin-arm64.tar.gz
             os: macos-latest
           - target: bun-darwin-x64
-            name: showme-darwin-x64
+            bin: showme
+            asset: showme-darwin-x64.tar.gz
             os: macos-latest
+          - target: bun-windows-x64
+            bin: showme.exe
+            asset: showme-windows-x64.zip
+            os: windows-latest
+          - target: bun-windows-arm64
+            bin: showme.exe
+            asset: showme-windows-arm64.zip
+            os: windows-latest
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -35,11 +47,16 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bun run check && bun test
-      - run: bun build --compile --target=${{ matrix.target }} ./packages/cli/bin.ts --outfile dist/${{ matrix.name }}
+      - run: bun build --compile --minify --target=${{ matrix.target }} ./packages/cli/bin.ts --outfile dist/${{ matrix.bin }}
+      - if: runner.os != 'Windows'
+        run: tar -czf "dist/${{ matrix.asset }}" -C dist "${{ matrix.bin }}"
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "dist/${{ matrix.bin }}" -DestinationPath "dist/${{ matrix.asset }}" -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
-          path: dist/${{ matrix.name }}
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
 
   release:
     needs: build

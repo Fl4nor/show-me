@@ -19,7 +19,8 @@ afterEach(() => {
 });
 
 function run(cwd: string, ...cmd: string[]) {
-  return Bun.spawnSync({ cmd, cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  const devNull = process.platform === "win32" ? "NUL" : "/dev/null";
+  return Bun.spawnSync({ cmd, cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1" } });
 }
 
 function git(cwd: string, ...args: string[]) {
@@ -99,7 +100,9 @@ test("collects staged, unstaged, renamed and untracked paths without leaking unt
 
   git(cwd, "commit", "-m", "Baseline");
   git(cwd, "mv", "original name.txt", "new name.txt");
-  writeFileSync(join(cwd, "<untracked>.txt"), "do not include this file's contents");
+  const untrackedFile = process.platform === "win32" ? "untracked & file.txt" : "<untracked>.txt";
+  const escapedUntracked = process.platform === "win32" ? "untracked &amp; file.txt" : "&lt;untracked&gt;.txt";
+  writeFileSync(join(cwd, untrackedFile), "do not include this file's contents");
   const linked = fixture();
   git(cwd, "worktree", "add", "-b", "candidate", linked);
   const index = readFileSync(join(cwd, ".git", "index"));
@@ -109,7 +112,7 @@ test("collects staged, unstaged, renamed and untracked paths without leaking unt
     { status: "R100", path: "new name.txt", from: "original name.txt", additions: 0, deletions: 0 },
     { status: "M", path: "src/data.txt", from: undefined, additions: 1, deletions: 1 },
   ]);
-  expect(diff.untracked).toEqual(["<untracked>.txt"]);
+  expect(diff.untracked).toEqual([untrackedFile]);
   expect(worktrees(cwd)).toEqual(expect.arrayContaining([
     expect.objectContaining({ branch: "main", changes: 3 }),
     expect.objectContaining({ branch: "candidate", changes: 0 }),
@@ -120,7 +123,7 @@ test("collects staged, unstaged, renamed and untracked paths without leaking unt
   expect(html).toContain("src/");
   expect(html).toContain("+1 / -1");
   expect(html).toContain("original name.txt → new name.txt");
-  expect(html).toContain("&lt;untracked&gt;.txt");
+  expect(html).toContain(escapedUntracked);
   expect(html).not.toContain("do not include this file");
 
   const withUntracked = readFileSync(showme(cwd, "diff", "--untracked", "--no-open"), "utf8");

@@ -9,9 +9,25 @@ OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
 
 case "$OS" in
-  linux) OS="linux" ;;
-  darwin) OS="darwin" ;;
-  *) echo "Unsupported OS: $OS" >&2; exit 1 ;;
+  linux*)
+    OS="linux"
+    EXT=""
+    ARCHIVE_EXT="tar.gz"
+    ;;
+  darwin*)
+    OS="darwin"
+    EXT=""
+    ARCHIVE_EXT="tar.gz"
+    ;;
+  mingw*|msys*|cygwin*)
+    OS="windows"
+    EXT=".exe"
+    ARCHIVE_EXT="zip"
+    ;;
+  *)
+    echo "Unsupported OS: $OS" >&2
+    exit 1
+    ;;
 esac
 
 case "$ARCH" in
@@ -20,7 +36,15 @@ case "$ARCH" in
   *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
 esac
 
-ASSET="showme-${OS}-${ARCH}"
+if [ "$OS" = "windows" ]; then
+  case "${PROCESSOR_ARCHITEW6432:-${PROCESSOR_ARCHITECTURE:-}}" in
+    ARM64|arm64) ARCH="arm64" ;;
+  esac
+fi
+
+BIN_NAME="showme${EXT}"
+LEGACY_ASSET="showme-${OS}-${ARCH}"
+ASSET="${LEGACY_ASSET}.${ARCHIVE_EXT}"
 if [ "$VERSION" = "latest" ]; then
   BASE_URL="https://github.com/${REPO}/releases/latest/download"
 else
@@ -31,10 +55,16 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 echo "Downloading ${ASSET} from ${BASE_URL}..."
-curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"
+if ! curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"; then
+  [ "$OS" != "windows" ] || exit 1
+  # Releases before v0.2.0 shipped an uncompressed binary.
+  ASSET="$LEGACY_ASSET"
+  ARCHIVE_EXT=""
+  curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"
+fi
 
 if curl -fsSL "${BASE_URL}/checksums.txt" -o "${TMP}/checksums.txt" 2>/dev/null; then
-  EXPECTED="$(grep " ${ASSET}\$" "${TMP}/checksums.txt" | awk '{print $1}')"
+  EXPECTED="$(awk -v f="${ASSET}" '$2 == f {print $1; exit}' "${TMP}/checksums.txt")"
   if [ -n "$EXPECTED" ]; then
     if command -v sha256sum >/dev/null 2>&1; then
       ACTUAL="$(sha256sum "${TMP}/${ASSET}" | awk '{print $1}')"
@@ -48,11 +78,29 @@ if curl -fsSL "${BASE_URL}/checksums.txt" -o "${TMP}/checksums.txt" 2>/dev/null;
   fi
 fi
 
-mkdir -p "$INSTALL_DIR"
-chmod +x "${TMP}/${ASSET}"
-mv "${TMP}/${ASSET}" "${INSTALL_DIR}/showme"
+if [ -z "$ARCHIVE_EXT" ]; then
+  mv "${TMP}/${ASSET}" "${TMP}/${BIN_NAME}"
+elif [ "$ARCHIVE_EXT" = "tar.gz" ]; then
+  tar -xzf "${TMP}/${ASSET}" -C "${TMP}"
+else
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "${TMP}/${ASSET}" -d "${TMP}"
+  elif command -v powershell.exe >/dev/null 2>&1; then
+    SHOWME_ZIP="$(cygpath -w "${TMP}/${ASSET}")" SHOWME_EXTRACT_DIR="$(cygpath -w "${TMP}")" \
+      powershell.exe -NoProfile -NonInteractive -Command 'Expand-Archive -LiteralPath $env:SHOWME_ZIP -DestinationPath $env:SHOWME_EXTRACT_DIR -Force -ErrorAction Stop'
+  elif command -v tar >/dev/null 2>&1; then
+    tar -xf "${TMP}/${ASSET}" -C "${TMP}"
+  else
+    echo "No zip extractor found (need unzip, tar, or powershell.exe)." >&2
+    exit 1
+  fi
+fi
 
-echo "Installed showme to ${INSTALL_DIR}/showme"
+mkdir -p "$INSTALL_DIR"
+chmod +x "${TMP}/${BIN_NAME}"
+mv "${TMP}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
+
+echo "Installed showme to ${INSTALL_DIR}/${BIN_NAME}"
 echo "Run 'showme install-skill' to install the agent skill."
 case ":${PATH}:" in
   *":${INSTALL_DIR}:"*) ;;

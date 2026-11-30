@@ -62,8 +62,8 @@ sections:
     title: Delivery inspector UI
     before: before.png
     after: after.png
-    beforeNote: Synchronous requests stall in pending state with no retry visibility.
-    afterNote: Immediate 202 acknowledgement with live retry attempt and backoff badges.
+    beforeNote: Flat log table with status dropdown, raw columns, and basic pagination.
+    afterNote: Refactored into segmented filter tabs, selectable queue cards, and a retry timeline inspector.
 
   - type: diagram-compare
     title: Request & retry sequence
