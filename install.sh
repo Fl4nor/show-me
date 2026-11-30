@@ -53,6 +53,7 @@ chmod +x "${TMP}/${ASSET}"
 mv "${TMP}/${ASSET}" "${INSTALL_DIR}/showme"
 
 echo "Installed showme to ${INSTALL_DIR}/showme"
+echo "Run 'showme install-skill' to install the agent skill."
 case ":${PATH}:" in
   *":${INSTALL_DIR}:"*) ;;
   *) echo "Add ${INSTALL_DIR} to your PATH." ;;

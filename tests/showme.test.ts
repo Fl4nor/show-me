@@ -191,3 +191,12 @@ test("renders example architecture-refactor report", () => {
   expect(html).toContain("-402 ms");
   expect(html).toContain("-95.7%");
 });
+
+test("installs bundled agent skill into target directory", () => {
+  const cwd = fixture();
+  const target = showme(cwd, "install-skill", "--project");
+  expect(target).toBe(join(cwd, ".agents", "skills", "show-me"));
+  expect(readFileSync(join(target, "SKILL.md"), "utf8")).toContain("showme verify");
+  expect(readFileSync(join(target, "references", "evidence.md"), "utf8")).toContain("diagram-compare");
+  expect(readFileSync(join(target, "agents", "openai.yaml"), "utf8")).toContain("Show Me");
+});

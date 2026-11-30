@@ -6,13 +6,7 @@ Turn AI agent work into a single, scannable offline HTML review report with veri
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Fl4nor/show-me/main/install.sh | sh
-```
-
-Install the agent skill:
-
-```sh
-mkdir -p "$HOME/.agents/skills"
-cp -R skills/show-me "$HOME/.agents/skills/"
+showme install-skill
 ```
 
 From source (requires [Bun](https://bun.sh) 1.4+):

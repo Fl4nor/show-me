@@ -1,5 +1,5 @@
 import { renderMermaidSVG } from "beautiful-mermaid";
-import { html, parse } from "../renderer/legacy/vendor/diff2html.min.js";
+import { html, parse } from "../renderer/vendor/diff2html.min.js";
 import type { DiffFileEntry, TreeNode } from "../collectors/index.ts";
 import type { SectionType, SessionMeta, TestItem } from "../schema/index.ts";
 

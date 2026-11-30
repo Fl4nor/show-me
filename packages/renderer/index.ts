@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import reportCss from "./report.css" with { type: "text" };
 import reportJs from "./report.js" with { type: "text" };
-import diff2htmlCss from "./legacy/vendor/diff2html.min.css" with { type: "text" };
-import diff2htmlLicense from "./legacy/vendor/diff2html-LICENSE.md" with { type: "text" };
-import plexSerifLicense from "./legacy/vendor/ibm-plex-serif-LICENSE.txt" with { type: "text" };
-import plexMonoLicense from "./legacy/vendor/ibm-plex-mono-LICENSE.txt" with { type: "text" };
-import plexSerifWoff2 from "./legacy/vendor/ibm-plex-serif.woff2" with { type: "file" };
-import plexMonoWoff2 from "./legacy/vendor/ibm-plex-mono.woff2" with { type: "file" };
+import diff2htmlCss from "./vendor/diff2html.min.css" with { type: "text" };
+import diff2htmlLicense from "./vendor/diff2html-LICENSE.md" with { type: "text" };
+import plexSerifLicense from "./vendor/ibm-plex-serif-LICENSE.txt" with { type: "text" };
+import plexMonoLicense from "./vendor/ibm-plex-mono-LICENSE.txt" with { type: "text" };
+import plexSerifWoff2 from "./vendor/ibm-plex-serif.woff2" with { type: "file" };
+import plexMonoWoff2 from "./vendor/ibm-plex-mono.woff2" with { type: "file" };
 import {
   changedFileTree,
   checksList,

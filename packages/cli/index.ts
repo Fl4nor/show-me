@@ -1,11 +1,15 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import * as z from "zod";
 import pkg from "../../package.json";
+import skillMd from "../../skills/show-me/SKILL.md" with { type: "text" };
+import skillEvidenceMd from "../../skills/show-me/references/evidence.md" with { type: "text" };
+import skillAgentYaml from "../../skills/show-me/agents/openai.yaml" with { type: "text" };
 import {
   collectHubReports,
   fileTree,
@@ -42,6 +46,7 @@ const help = `Usage:
   showme tree [directory] [--depth 3] [--portable] [--no-open]
   showme worktrees [--portable] [--no-open]
   showme hub [--no-open]
+  showme install-skill [--project] [--dir <path>]
   showme help <section-type>
   showme schema
 
@@ -298,6 +303,25 @@ export async function main(args: string[]) {
     const hubPath = refreshHub(join(cwd, ".showme"));
     console.log(hubPath);
     if (!values["no-open"]) await openReport(hubPath);
+    return;
+  }
+
+  if (command === "install-skill") {
+    const { values } = parseArgs({
+      args: rest,
+      options: { project: { type: "boolean" }, dir: { type: "string" } },
+    });
+    const baseDir = values.dir
+      ? resolve(cwd, values.dir)
+      : values.project
+        ? join(cwd, ".agents", "skills", "show-me")
+        : join(homedir(), ".agents", "skills", "show-me");
+    mkdirSync(join(baseDir, "references"), { recursive: true });
+    mkdirSync(join(baseDir, "agents"), { recursive: true });
+    writeFileSync(join(baseDir, "SKILL.md"), skillMd);
+    writeFileSync(join(baseDir, "references", "evidence.md"), skillEvidenceMd);
+    writeFileSync(join(baseDir, "agents", "openai.yaml"), skillAgentYaml);
+    console.log(baseDir);
     return;
   }
 
