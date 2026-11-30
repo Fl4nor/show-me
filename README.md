@@ -1,6 +1,19 @@
-# Show Me
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg" />
+    <img src="assets/logo-dark.svg" alt="showme" width="260" />
+  </picture>
+</p>
 
-Low-cognitive-load offline HTML review reports for AI agent sessions—verification proof, before/after media, Mermaid diagrams, and a changed-file tree.
+<p align="center">Low-cognitive-load offline HTML review reports for AI agent sessions—verification proof, before/after media, Mermaid diagrams, and a changed-file tree.</p>
+
+<p align="center">
+  <a href="https://github.com/Fl4nor/show-me/releases"><img alt="release" src="https://img.shields.io/github/v/release/Fl4nor/show-me?style=flat-square&label=release" /></a>
+  <a href="https://github.com/Fl4nor/show-me/actions/workflows/ci.yml"><img alt="build" src="https://img.shields.io/github/actions/workflow/status/Fl4nor/show-me/ci.yml?branch=main&style=flat-square&label=build" /></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/Fl4nor/show-me?style=flat-square&label=license" /></a>
+  <a href="https://github.com/sponsors/Fl4nor"><img alt="sponsor" src="https://img.shields.io/github/sponsors/Fl4nor?style=flat-square&label=sponsor" /></a>
+</p>
 
 ![Show Me example report](examples/session-review/demo.gif)
 
@@ -41,15 +54,6 @@ showme hub
 - `showme render` uses the canonical `session` layout by default (`template: custom` keeps custom order).
 - `showme help <section-type>` and `showme schema` print manifest fields.
 - Output goes to `.showme/reports/` and updates `.showme/index.html`.
-
-## Release
-
-Push a version tag to build and publish Linux/macOS binaries and checksums via [GitHub Actions](.github/workflows/release.yml):
-
-```sh
-git tag v0.1.0
-git push origin main --tags
-```
 
 ## Sponsor
 
