@@ -1,0 +1,4 @@
+interface:
+  display_name: "Show Me"
+  short_description: "Review software changes in a local HTML report"
+  default_prompt: "Use $show-me to build an HTML review of these changes."

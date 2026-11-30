@@ -1,0 +1,24 @@
+title: A clearer HUD for Signal Run
+summary: Shield and objective status stay visible while the player scans the field.
+
+sections:
+  - type: image-compare
+    title: HUD before and after
+    before: before.png
+    after: after.png
+    beforeNote: Shield and distance compete with the playfield in the upper corners.
+    afterNote: Shield moves into a meter and the objective gets a single readable label.
+
+  - type: article
+    title: Design changes
+    paragraphs:
+      - Group the status indicators on a single line and keep the reticle area clear.
+      - These images illustrate a sample HUD. The frame times below are example values.
+
+  - type: metrics
+    title: Sample frame times
+    items:
+      - name: Frame time
+        before: 18.5
+        after: 12.1
+        unit: ms

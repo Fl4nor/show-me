@@ -1,0 +1,42 @@
+{
+  "project": "Delivery service",
+  "comparison": "Example · Worktree against HEAD",
+  "title": "Retry delivery once after a timeout",
+  "summary": "A temporary timeout gives the delivery worker one more chance to send.",
+  "sections": [
+    {
+      "id": "behavior",
+      "title": "Delivery flow",
+      "blocks": [
+        {"type": "text", "text": "If the second attempt times out, the worker reports the error."},
+        {"type": "html", "file": "flow.html"}
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Screen evidence",
+      "blocks": [
+        {
+          "type": "pair",
+          "kind": "image",
+          "before": {"description": "This example only changes server behavior."},
+          "after": {"description": "Use media/after.png as src when a capture exists."}
+        }
+      ]
+    }
+  ],
+  "changes": {
+    "position": 1,
+    "summary": "Open a file to see its patch.",
+    "files": [
+      {
+        "path": "src/delivery.py",
+        "status": "Modified",
+        "description": "Retry once after a timeout.",
+        "additions": 4,
+        "deletions": 1,
+        "patches": [{"label": "Unstaged · index → worktree", "src": "example/retry.patch"}]
+      }
+    ]
+  }
+}

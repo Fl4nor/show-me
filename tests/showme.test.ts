@@ -1,0 +1,116 @@
+import { afterEach, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { gitDiff, worktrees } from "../packages/collectors/index.ts";
+
+const project = join(import.meta.dir, "..");
+const cli = join(project, "showme");
+const temporary: string[] = [];
+function fixture() {
+  const path = mkdtempSync(join(tmpdir(), "showme-test-"));
+  temporary.push(path);
+  return path;
+}
+
+afterEach(() => {
+  for (const path of temporary.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
+function run(cwd: string, ...cmd: string[]) {
+  return Bun.spawnSync({ cmd, cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+}
+
+function git(cwd: string, ...args: string[]) {
+  const result = run(cwd, "git", "-c", "user.name=Test", "-c", "user.email=test@example.test", ...args);
+  if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+  return result.stdout;
+}
+
+function showme(cwd: string, ...args: string[]) {
+  const result = run(cwd, process.execPath, cli, ...args);
+  if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+  return result.stdout.toString().trim();
+}
+
+test("renders a compound YAML report with local and portable evidence", () => {
+  const cwd = fixture();
+  mkdirSync(join(cwd, "subdir"));
+  writeFileSync(join(cwd, "subdir", "note.txt"), "nested");
+  const input = join(project, "examples/game-development/report.yaml");
+  const output = showme(cwd, "render", input, "--portable");
+  const html = readFileSync(output, "utf8");
+  const portable = readFileSync(join(dirname(output), "portable.html"), "utf8");
+  const metadata = JSON.parse(readFileSync(join(dirname(output), "metadata.json"), "utf8"));
+  expect(html).toContain("A clearer HUD for Signal Run");
+  expect(html).toContain("<td>-6.4</td>");
+  expect(html).toContain('src="assets/1.png"');
+  expect(portable).toContain('src="data:image/png;base64,');
+  expect(portable).not.toContain('src="assets/');
+  expect(readFileSync(join(dirname(output), "manifest.yaml"))).toEqual(readFileSync(input));
+  expect(metadata.assets).toHaveLength(2);
+  for (const asset of metadata.assets) {
+    const bytes = readFileSync(join(dirname(output), asset.path));
+    expect(asset.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    expect(asset.bytes).toBe(bytes.length);
+  }
+  expect(readFileSync(showme(cwd, "tree", "--depth", "2", "--no-open"), "utf8")).toContain("note.txt");
+  expect(JSON.parse(showme(cwd, "schema")).properties.sections.items.oneOf).toHaveLength(9);
+});
+
+test("rejects invalid manifests and escapes report content", () => {
+  const cwd = fixture();
+  writeFileSync(join(cwd, "invalid.yaml"), "title: Example\nsections:\n  - type: html\n    body: markup\n");
+  expect(run(cwd, process.execPath, cli, "render", "invalid.yaml").exitCode).toBe(1);
+  expect(existsSync(join(cwd, ".showme"))).toBe(false);
+
+  writeFileSync(join(cwd, "bad-media.yaml"), "title: Example\nsections:\n  - type: image-compare\n    before: missing.png\n");
+  expect(run(cwd, process.execPath, cli, "render", "bad-media.yaml").exitCode).toBe(1);
+  expect(readdirSync(join(cwd, ".showme", "reports"))).toEqual([]);
+
+  const payload = '<img src=x onerror="alert(1)">';
+  writeFileSync(join(cwd, "report.json"), JSON.stringify({
+    title: payload,
+    sections: [{ type: "article", paragraphs: [payload] }],
+  }));
+  const html = readFileSync(showme(cwd, "render", "report.json"), "utf8");
+  expect(html).toContain("&lt;img src=x onerror=");
+  expect(html).not.toContain(payload);
+});
+
+test("collects staged, unstaged, renamed and untracked paths without writing the index", () => {
+  const cwd = fixture();
+  git(cwd, "init", "-b", "main");
+  writeFileSync(join(cwd, "data.txt"), "initial\n");
+  writeFileSync(join(cwd, "original name.txt"), "renamed\n");
+  git(cwd, "add", ".");
+  writeFileSync(join(cwd, "data.txt"), "working\n");
+  const unborn = gitDiff(cwd, "HEAD");
+  expect(unborn.groups.map((group) => group.files.length)).toEqual([2, 1]);
+  expect(unborn.revision).toBeNull();
+
+  git(cwd, "commit", "-m", "Baseline");
+  git(cwd, "mv", "original name.txt", "new name.txt");
+  writeFileSync(join(cwd, "<untracked>.txt"), "do not include this file's contents");
+  const linked = fixture();
+  git(cwd, "worktree", "add", "-b", "candidate", linked);
+  const index = readFileSync(join(cwd, ".git", "index"));
+  const diff = gitDiff(cwd, "HEAD");
+  expect(diff.groups[0].files.map(({ status, path, from }) => ({ status, path, from }))).toEqual([
+    { status: "M", path: "data.txt", from: undefined },
+    { status: "R100", path: "new name.txt", from: "original name.txt" },
+  ]);
+  expect(diff.untracked).toEqual(["<untracked>.txt"]);
+  expect(worktrees(cwd)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ branch: "main", changes: 3 }),
+    expect.objectContaining({ branch: "candidate", changes: 0 }),
+  ]));
+  const html = readFileSync(showme(cwd, "diff", "--no-open"), "utf8");
+  expect(html).toContain("d2h-code-line-ctn");
+  expect(html).toContain('data-diff-view="split"');
+  expect(html).toContain("original name.txt → new name.txt");
+  expect(html).toContain("&lt;untracked&gt;.txt");
+  expect(html).not.toContain("do not include this file");
+  expect(readFileSync(join(cwd, ".git", "index"))).toEqual(index);
+});
