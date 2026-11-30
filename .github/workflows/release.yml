@@ -62,16 +62,25 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+      - name: Read release notes
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            $0 == "## " version { notes = 1; next }
+            /^## / { notes = 0 }
+            notes && NF
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
       - name: Generate checksums
         run: |
           cd artifacts
           sha256sum showme-* > checksums.txt
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: ${{ runner.temp }}/release-notes.md
           files: |
             artifacts/showme-*
             artifacts/checksums.txt

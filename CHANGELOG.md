@@ -2,6 +2,6 @@
 
 ## 0.2.0
 
-- Added Windows builds and installation via PowerShell or Git Bash.
-- Compressed release downloads for Linux, macOS, and Windows.
-- Updated report branding and refreshed the example and demo.
+- Added Windows x64 and ARM64 builds with PowerShell and Git Bash installers.
+- Packaged downloads as ZIP files on Windows and tarballs on Linux and macOS.
+- Refreshed report branding, example screenshots, and the demo.

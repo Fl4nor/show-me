@@ -30,6 +30,7 @@ macOS, Linux, and Windows (Git Bash):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Fl4nor/show-me/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
 showme install-skill
 ```
 
