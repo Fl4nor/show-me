@@ -42,7 +42,17 @@ summary::marker { color: var(--muted); }
 .site-head { border-block-end: 1px solid var(--line); }
 .site-head > div { display: flex; align-items: center; justify-content: space-between; max-width: 96rem; margin: auto; padding: .8rem clamp(1rem, 3vw, 2.5rem); }
 .site-head label { color: var(--muted); font-size: .8rem; }
-.wordmark { color: var(--text); text-decoration: none; font-weight: bold; }
+.wordmark { display: inline-flex; align-items: center; color: var(--text); text-decoration: none; font-weight: bold; }
+.wordmark svg { height: 1.75rem; width: auto; display: block; }
+.wordmark .logo-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  .wordmark .logo-light { display: none; }
+  .wordmark .logo-dark { display: block; }
+}
+:root[data-theme="light"] .wordmark .logo-light { display: block; }
+:root[data-theme="light"] .wordmark .logo-dark { display: none; }
+:root[data-theme="dark"] .wordmark .logo-light { display: none; }
+:root[data-theme="dark"] .wordmark .logo-dark { display: block; }
 .layout { display: grid; grid-template-columns: minmax(9rem, .9fr) minmax(0, 4.4fr) minmax(10rem, 1fr); gap: clamp(1.25rem, 3vw, 3rem); max-width: 96rem; margin: auto; padding: 0 clamp(1rem, 3vw, 2.5rem); }
 .hub-shell { max-width: 78rem; margin: auto; padding: 0 clamp(1rem, 3vw, 2.5rem); }
 .hub-summary { font-size: .85rem; color: var(--muted); margin-block-start: .2rem; }

@@ -8,6 +8,8 @@ import plexSerifLicense from "./vendor/ibm-plex-serif-LICENSE.txt" with { type: 
 import plexMonoLicense from "./vendor/ibm-plex-mono-LICENSE.txt" with { type: "text" };
 import plexSerifWoff2 from "./vendor/ibm-plex-serif.woff2" with { type: "file" };
 import plexMonoWoff2 from "./vendor/ibm-plex-mono.woff2" with { type: "file" };
+import logoDarkSvg from "../../assets/logo-dark.svg" with { type: "text" };
+import logoLightSvg from "../../assets/logo-light.svg" with { type: "text" };
 import {
   changedFileTree,
   checksList,
@@ -262,7 +264,7 @@ ${notices}
 </head>
 <body>
 <a class="skip" href="#report">Skip to report</a>
-<header class="site-head"><div><a class="wordmark" href="${escape(homeHref)}">Show Me</a>
+<header class="site-head"><div><a class="wordmark" href="${escape(homeHref)}" aria-label="Show Me"><span class="logo-dark" aria-hidden="true">${logoDarkSvg}</span><span class="logo-light" aria-hidden="true">${logoLightSvg}</span></a>
   <label data-enhance hidden>Theme <select data-theme-picker><option value="system">System</option>
     <option value="light">Light</option><option value="dark">Dark</option></select></label></div></header>
 ${body}
