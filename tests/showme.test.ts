@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gitDiff, worktrees } from "../packages/collectors/index.ts";
@@ -9,7 +9,7 @@ const project = join(import.meta.dir, "..");
 const cli = join(project, "showme");
 const temporary: string[] = [];
 function fixture() {
-  const path = mkdtempSync(join(tmpdir(), "showme-test-"));
+  const path = realpathSync(mkdtempSync(join(tmpdir(), "showme-test-")));
   temporary.push(path);
   return path;
 }
@@ -38,19 +38,22 @@ test("renders a compound YAML report with local, portable, and hub evidence", ()
   const cwd = fixture();
   mkdirSync(join(cwd, "subdir"));
   writeFileSync(join(cwd, "subdir", "note.txt"), "nested");
-  const input = join(project, "examples/game-development/report.yaml");
+  const input = join(project, "examples/session-review/report.yaml");
   const output = showme(cwd, "render", input, "--portable");
   const html = readFileSync(output, "utf8");
   const portable = readFileSync(join(dirname(output), "portable.html"), "utf8");
   const metadata = JSON.parse(readFileSync(join(dirname(output), "metadata.json"), "utf8"));
   const hub = readFileSync(join(cwd, ".showme", "index.html"), "utf8");
-  expect(html).toContain("A clearer HUD for Signal Run");
-  expect(html).toContain("-6.4 ms");
+  expect(html).toContain("Extract retry queue into dedicated worker");
+  expect(html).toContain("verdict-verified");
+  expect(html).toContain("<svg");
+  expect(html).toContain("-402 ms");
+  expect(html).toContain("-95.7%");
   expect(html).toContain('src="assets/1.png"');
   expect(html).toContain("img-src 'self' data: file:");
   expect(portable).toContain('src="data:image/png;base64,');
   expect(portable).not.toContain('src="assets/');
-  expect(hub).toContain("A clearer HUD for Signal Run");
+  expect(hub).toContain("Extract retry queue into dedicated worker");
   expect(readFileSync(join(dirname(output), "manifest.yaml"))).toEqual(readFileSync(input));
   expect(metadata.assets).toHaveLength(2);
   for (const asset of metadata.assets) {
@@ -179,17 +182,6 @@ sections:
   expect(html).toContain("check-fail");
   // Canonical session ordering places Verification before Changed files regardless of YAML order.
   expect(html.indexOf("Verification")).toBeLessThan(html.indexOf("Changed files"));
-});
-
-test("renders example architecture-refactor report", () => {
-  const cwd = fixture();
-  const output = showme(cwd, "render", join(project, "examples/architecture-refactor/report.yaml"), "--portable");
-  const html = readFileSync(output, "utf8");
-  expect(html).toContain("Extract retry queue into dedicated worker");
-  expect(html).toContain("verdict-verified");
-  expect(html).toContain("<svg");
-  expect(html).toContain("-402 ms");
-  expect(html).toContain("-95.7%");
 });
 
 test("installs bundled agent skill into target directory", () => {
