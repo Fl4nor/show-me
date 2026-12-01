@@ -9,9 +9,16 @@ export const diagrams = join(repo, "tests", "fixtures", "diagrams.yaml");
 
 export function exec(cwd: string, cmd: string[], extraEnv: Record<string, string> = {}) {
   const devNull = process.platform === "win32" ? "NUL" : "/dev/null";
+  const env = { ...process.env };
+  if (process.platform === "win32") {
+    const keys = new Set(Object.keys(extraEnv).map((name) => name.toUpperCase()));
+    for (const key of Object.keys(env)) {
+      if (keys.has(key.toUpperCase())) delete env[key];
+    }
+  }
   return Bun.spawnSync({
     cmd, cwd,
-    env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1", ...extraEnv },
+    env: { ...env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1", ...extraEnv },
   });
 }
 

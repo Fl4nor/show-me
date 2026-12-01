@@ -1,0 +1,2 @@
+*.sh text eol=lf
+packages/renderer/report.js text eol=lf

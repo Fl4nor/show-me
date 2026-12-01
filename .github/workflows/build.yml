@@ -95,13 +95,14 @@ jobs:
           scripts/build.sh "dist/$bin"
           test "$(./dist/$bin --version)" = "$SHOWME_BUILD_VERSION"
           bun tests/smoke.ts "dist/$bin"
+          scripts/release-notices.sh > dist/THIRD-PARTY-NOTICES.txt
           asset="showme-$PLATFORM-$ARCH"
           if [[ $PLATFORM == windows ]]; then
             asset+=.zip
-            ARCHIVE="dist/$asset" BINARY="dist/$bin" pwsh -NoProfile -Command 'Compress-Archive -LiteralPath $env:BINARY -DestinationPath $env:ARCHIVE -CompressionLevel Optimal'
+            ARCHIVE="dist/$asset" BINARY="dist/$bin" pwsh -NoProfile -Command 'Compress-Archive -LiteralPath $env:BINARY,"dist/THIRD-PARTY-NOTICES.txt" -DestinationPath $env:ARCHIVE -CompressionLevel Optimal'
           else
             asset+=.tar.gz
-            tar -C dist -cf - "$bin" | gzip -n -9 > "dist/$asset"
+            tar -C dist -cf - "$bin" THIRD-PARTY-NOTICES.txt | gzip -n -9 > "dist/$asset"
           fi
           size=$(wc -c < "dist/$asset")
           echo "$asset: $size bytes"
