@@ -1,0 +1,35 @@
+{{define "media"}}{{with .Spec.area}}<p class="area-tag"><strong>Area of impact:</strong> {{.}}</p>{{end}}
+{{- if .Mismatch}}<div class="callout callout-risk"><strong>Alignment notice</strong> Before ({{template "dimensions" (index .Media 0).Dimensions}}) and After ({{template "dimensions" (index .Media 1).Dimensions}}) resolutions differ; swipe, overlay, and difference modes may misalign.</div>{{end -}}
+<div class="media-compare" data-media-compare data-kind="{{.MediaKind}}">{{if eq .MediaKind "image"}}<div class="toolbar" data-enhance hidden>
+      {{if .Paired}}{{template "image-mode" .}}{{end}}
+      <label>Zoom <input data-zoom type="range" min="100" max="300" value="100" step="10"></label>
+      <button type="button" data-fullscreen hidden>Fullscreen</button>
+    </div>{{else if .Paired}}<div class="toolbar media-sync" data-enhance data-media-sync hidden>
+      <button type="button" data-sync-play>Play both</button>
+      <label class="sync-seek-wrap"><span data-sync-time>0:00 / 0:00</span><input data-sync-seek type="range" min="0" max="1000" value="0"></label>
+      <label>Speed <select data-sync-rate>
+        <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+      </select></label>
+      {{if eq .MediaKind "video"}}<button type="button" data-sync-step="-1" title="Back 1 frame">-1f</button>
+      <button type="button" data-sync-step="1" title="Forward 1 frame">+1f</button>
+      {{template "image-mode" .}}{{end}}
+      <label><input type="checkbox" data-sync-loop> Loop</label>
+    </div>{{end}}
+    <div class="media-scroll"><div class="pair" data-mode="side">{{range $i, $side := .Media -}}
+      {{$id := printf "%s-note-%d" $.ID $i}}{{$url := index $.URLs .Asset -}}
+      <figure><figcaption id="{{$id}}"><strong>{{.Label}}</strong>{{with .Dimensions}} <small class="dim-badge">{{template "dimensions" .}}</small>{{end}}{{if .Asset}} <a href="{{$url}}" download>Download</a>{{end}}{{if or .Note (not .Asset)}}<p>{{none "Capture unavailable." .Note}}</p>{{end}}{{with .CapturedAt}}<p>Captured <time datetime="{{.}}">{{.}}</time></p>{{end}}</figcaption>
+        {{- if .Asset -}}
+          {{if eq $.MediaKind "image"}}<img src="{{$url}}" alt="{{none (printf "%s capture" .Label) .Note}}">
+          {{- else if eq $.MediaKind "video"}}<video controls preload="metadata" src="{{$url}}" aria-describedby="{{$id}}" playsinline></video>
+          {{- else}}<audio controls preload="metadata" src="{{$url}}" aria-describedby="{{$id}}"></audio>{{end}}
+        {{- end -}}
+      </figure>{{end}}{{if and .Paired (ne .MediaKind "audio")}}<div class="swipe-handle" data-swipe-handle hidden aria-hidden="true"></div>{{end}}</div></div>
+  </div>{{end}}
+
+{{define "dimensions"}}{{.Width}}×{{.Height}}{{end}}
+
+{{define "image-mode"}}<label>View <select data-image-mode>
+        <option value="side">Side by side</option><option value="swipe">Swipe</option><option value="overlay">Overlay</option>{{if eq .MediaKind "image"}}<option value="difference">Visual difference</option>{{end}}
+      </select></label>
+      <label data-blend-label hidden>Divider <input data-blend type="range" min="0" max="100" value="50"></label>{{end}}

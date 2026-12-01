@@ -1,5 +1,5 @@
-import { renderMermaidSVG } from "beautiful-mermaid";
-import { html, parse } from "../renderer/vendor/diff2html.min.js";
+import { renderDiff } from "../renderer/diff.ts";
+import { renderMermaid } from "../renderer/mermaid.ts";
 import type { DiffFileEntry, TreeNode } from "../collectors/index.ts";
 import type { SectionType, SessionMeta, TestItem } from "../schema/index.ts";
 
@@ -185,17 +185,7 @@ export function renderDiagramGraphic(format: "mermaid" | "svg", sourceText: stri
   if (format === "svg") {
     return sanitizeSvg(sourceText);
   }
-  return renderMermaidSVG(sourceText, {
-    bg: "var(--page)",
-    fg: "var(--text)",
-    line: "var(--line)",
-    accent: "var(--accent)",
-    muted: "var(--muted)",
-    surface: "var(--panel)",
-    border: "var(--line)",
-    font: "var(--mono)",
-    transparent: true,
-  });
+  return renderMermaid(sourceText);
 }
 
 export function diagramBlock(
@@ -268,15 +258,13 @@ export function diffPatch(patch: string, assetUrl: string, layout: "split" | "un
     renderable = lines.slice(0, PREVIEW_PATCH_LINES).join("\n");
     truncatedNotice = `<div class="callout callout-gap"><strong>Large patch</strong> Showing first ${PREVIEW_PATCH_LINES} lines inline. <a href="${escape(assetUrl)}" download>Download full patch</a></div>`;
   }
-  const parsed = parse(renderable);
-  if (!parsed.length) {
+  const rendered = renderDiff(renderable);
+  if (!rendered.length) {
     return `${truncatedNotice}<a href="${escape(assetUrl)}" download>Download patch</a><pre>${escape(renderable)}</pre>`;
   }
-  const views = (["unified", "split"] as const).map((mode) =>
+  const views = (["unified", "split"] as const).map((mode, index) =>
     `<div data-diff-view="${mode}"${layout === mode ? "" : " hidden"}>
-      ${html(parsed, {
-        colorScheme: "auto", drawFileList: false, outputFormat: mode === "split" ? "side-by-side" : "line-by-line",
-      }).replace(/ id="d2h-[^"]*"/g, "")}
+      ${rendered[index]}
     </div>`).join("");
   return `${truncatedNotice}<div data-diff>
     <div class="toolbar"><label data-enhance hidden>Layout <select data-diff-layout>

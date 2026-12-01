@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import reportCss from "./report.css" with { type: "text" };
 import reportJs from "./report.js" with { type: "text" };
 import diff2htmlCss from "./vendor/diff2html.min.css" with { type: "text" };
@@ -244,7 +245,7 @@ const fonts = [
   { face: "serif", file: plexSerifWoff2 },
   { face: "mono", file: plexMonoWoff2 },
 ].map(({ face, file }) =>
-  `@font-face { font-family: "Plex ${face}"; src: url("${toData(file, "font/woff2")}") format("woff2"); font-display: swap; }`).join("\n");
+  `@font-face { font-family: "Plex ${face}"; src: url("${toData(resolve(import.meta.dir, file), "font/woff2")}") format("woff2"); font-display: swap; }`).join("\n");
 const css = [fonts, diff2htmlCss, reportCss].join("\n");
 const notices = [diff2htmlLicense, plexSerifLicense, plexMonoLicense].join("\n").replaceAll("--", "&#45;&#45;");
 const scriptHash = createHash("sha256").update(reportJs).digest("base64");

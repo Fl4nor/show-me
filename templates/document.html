@@ -1,0 +1,20 @@
+{{define "document"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{.ScriptHash}}'; style-src 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' data: file:; font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>{{.Title}} · Show Me</title>
+{{.Notices}}
+<style>{{.CSS}}</style>
+</head>
+<body>
+<a class="skip" href="#report">Skip to report</a>
+<header class="site-head"><div><a class="wordmark" href="{{.Home}}" aria-label="Show Me"><span class="logo-dark" aria-hidden="true">{{.LogoDark}}</span><span class="logo-light" aria-hidden="true">{{.LogoLight}}</span></a>
+  <label data-enhance hidden>Theme <select data-theme-picker><option value="system">System</option>
+    <option value="light">Light</option><option value="dark">Dark</option></select></label></div></header>
+{{.Body}}
+<script>{{.JS}}</script>
+</body>
+</html>
+{{end}}

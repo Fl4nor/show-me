@@ -1,0 +1,65 @@
+{{define "git-diff"}}{{if or .Diff.Untracked (diffCount .DiffGroups)}}{{$layout := .Spec.layout}}<div data-diff-section>
+    <div class="toolbar diff-toolbar" data-enhance hidden>
+    <label>Filter <input type="search" data-diff-filter placeholder="path, reason, group..."></label>
+    <label>Status <select data-diff-status-filter>
+      <option value="">All</option>
+      <option value="M">Modified</option>
+      <option value="A">Added</option>
+      <option value="D">Deleted</option>
+      <option value="R">Renamed</option>
+      <option value="?">Untracked</option>
+    </select></label>
+    <label>Layout <select data-diff-global-layout>
+      {{template "layout-options" $layout}}
+    </select></label>
+    <button type="button" data-diff-expand-all>Expand files</button>
+    <button type="button" data-diff-collapse-all>Collapse files</button>
+  </div>
+    <p role="status" data-diff-empty hidden>No matching changed files.</p>
+    {{range .DiffGroups}}<h3>{{.Label}}</h3>{{if .Tree.Count}}
+      <ul class="file-tree diff-tree">{{template "diff-tree" (diffArgs .Tree $layout)}}</ul>{{else}}<p>No tracked changes.</p>{{end}}{{end}}
+  </div>{{else}}<p>No tracked or untracked changes.</p>{{end}}{{end}}
+
+{{define "layout-options"}}<option value="unified"{{if eq . "unified"}} selected{{end}}>Unified</option><option value="split"{{if eq . "split"}} selected{{end}}>Split</option>{{end}}
+
+{{define "diff-tree"}}{{range .Folders}}<li class="tree-folder" data-diff-entry><details open>
+          <summary><span class="folder-name">{{.Name}}/</span> <small>{{.Count}} {{if eq .Count 1}}file{{else}}files{{end}}{{if or .Additions .Deletions}} · +{{.Additions}} / -{{.Deletions}}{{end}}</small></summary>
+          <ul>{{template "diff-tree" (diffArgs . $.Layout)}}</ul>
+        </details></li>{{end}}
+{{- range .Files}}<li class="tree-file" data-diff-entry data-status="{{.Code}}" data-search="{{.Search}}">
+          {{if .Stub}}<div class="untracked-leaf">
+              {{template "diff-status" .}}
+              <code>{{.Label}}</code>
+              {{template "diff-group" .}}
+              <small>untracked path only</small>
+              {{with .Summary}}<p class="file-rationale">{{.}}</p>{{end}}
+            </div>{{else}}<details class="changed-file" id="{{.Anchor}}">
+            <summary>
+              {{template "diff-status" .}}
+              <code>{{.Label}}</code>
+              {{with .Count}}<small class="diff-stat">{{.}}</small>{{end}}
+              {{template "diff-group" .}}
+              {{with .Summary}}<span class="file-rationale-inline">{{.}}</span>{{end}}
+            </summary>
+            <div class="changed-file-body">
+              {{with .Summary}}<p class="file-rationale">{{.}}</p>{{end}}
+              {{template "patch" (patchArgs . $.Layout)}}
+            </div>
+          </details>{{end}}
+        </li>{{end}}{{end}}
+{{define "diff-status"}}<span class="status-pill status-{{.Tone}}" title="{{.StatusName}}">{{.Code}}</span>{{end}}
+{{define "diff-group"}}{{with .Group}}<span class="badge badge-neutral">{{.}}</span>{{end}}{{end}}
+
+{{define "patch"}}{{if not .Asset}}<p class="muted-note">{{if .Binary}}Binary file changed. <a href="{{.URL}}" download>Download patch metadata</a>{{else}}Empty file change. <a href="{{.URL}}" download>Download patch</a>{{end}}</p>
+{{- else -}}
+  {{if .View.Large}}<div class="callout callout-gap"><strong>Large patch</strong> Showing first 250 lines inline. <a href="{{.URL}}" download>Download full patch</a></div>{{end}}
+  {{- if .View.Views}}<div data-diff>
+    <div class="toolbar"><label data-enhance hidden>Layout <select data-diff-layout>
+      {{template "layout-options" .Layout}}
+    </select></label><a href="{{.URL}}" download>Download patch</a></div>
+    <div class="patch-view" tabindex="0" role="region" aria-label="Patch">{{range $i, $html := .View.Views -}}
+      <div data-diff-view="{{mode $i}}"{{if ne (mode $i) $.Layout}} hidden{{end}}>
+      {{$html}}
+    </div>{{end}}</div>
+  </div>{{else}}<a href="{{.URL}}" download>Download patch</a><pre>{{.View.Text}}</pre>{{end}}
+{{- end}}{{end}}

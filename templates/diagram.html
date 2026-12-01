@@ -1,0 +1,26 @@
+{{define "diagram"}}{{$side := index .Diagrams 0}}<div class="diagram-wrap" data-diagram-wrap>
+    {{template "diagram-tools" .}}
+    <figure class="diagram-frame">
+      <div class="diagram-canvas">{{$side.SVG}}</div>
+      {{with $side.Note}}<figcaption>{{.}}</figcaption>{{end}}
+    </figure>
+    {{if eq $side.Format "mermaid"}}<details class="diagram-source"><summary>Mermaid source</summary><pre><code>{{$side.Source}}</code></pre></details>{{end}}
+  </div>{{end}}
+
+{{define "diagram-compare"}}{{with .Spec.summary}}<p>{{.}}</p>{{end}}<div class="diagram-wrap" data-diagram-wrap data-diagram-compare>
+    {{template "diagram-tools" .}}
+    <div class="diagram-pair" data-view="side">{{range .Diagrams}}{{if and .Source .Format}}<figure class="diagram-panel">
+      <figcaption><strong>{{.Label}}</strong>{{with .Note}}<p>{{.}}</p>{{end}}</figcaption>
+      <div class="diagram-canvas">{{.SVG}}</div>
+      {{if eq .Format "mermaid"}}<details class="diagram-source"><summary>Source</summary><pre><code>{{.Source}}</code></pre></details>{{end}}
+    </figure>{{else}}<figure class="diagram-panel"><figcaption><strong>{{.Label}}</strong><p>{{none "Diagram unavailable." .Note}}</p></figcaption></figure>{{end}}{{end}}</div>
+  </div>{{end}}
+
+{{define "diagram-tools"}}<div class="toolbar" data-enhance hidden>
+      <span class="badge badge-neutral">{{.DiagramLabel}}</span>
+      {{if .Paired}}<label>View <select data-diagram-mode>
+        <option value="side">Side by side</option><option value="before">Before only</option><option value="after">After only</option>
+      </select></label>{{end}}
+      <label>Zoom <input data-diagram-zoom type="range" min="50" max="250" value="100" step="10"></label>
+      <button type="button" data-fullscreen hidden>Fullscreen</button>
+    </div>{{end}}

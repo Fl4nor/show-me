@@ -1,0 +1,80 @@
+{{define "report"}}<div class="layout">
+  <aside class="sections"><details open data-preference="sections"><summary>Contents</summary>
+    <nav aria-label="Report contents"><ul>{{range .Entries}}<li><a href="#{{.ID}}">{{.Title}}</a></li>{{end}}</ul></nav>
+    {{if .Changed}}<details class="changed-paths"><summary>Changed files ({{len .Changed}})</summary><nav aria-label="Changed files">
+      <ul>{{range .Changed}}<li><a href="#{{.Href}}">{{.Title}}</a></li>{{end}}</ul></nav></details>{{end}}
+    {{if not .Portable}}<a class="hub-back" href="../../index.html">← All session reports</a>{{end}}
+  </details></aside>
+  <main id="report" tabindex="-1">
+    <header class="intro"><h1>{{.Title}}</h1>{{if .Summary}}<p>{{.Summary}}</p>{{end}}</header>
+    {{if .ShowVerdict}}{{template "verdict" .}}{{end}}
+    <article>{{range .Entries}}<section id="{{.ID}}"><h2>{{.Title}}</h2>{{template "section" .}}</section>
+{{end}}</article>
+  </main>
+  <aside class="context"><details open data-preference="context"><summary>Report details</summary>
+    <dl>{{range .Facts}}<dt>{{index . 0}}</dt><dd>{{index . 1}}</dd>{{end}}</dl>{{if not .Portable}}<a href="metadata.json">View provenance</a>{{end}}
+  </details></aside>
+</div>{{end}}
+
+{{define "verdict"}}{{$s := .Stats}}<section class="verdict-strip" aria-label="Session impact summary">
+    <div class="verdict-chips"><span class="badge verdict-{{$s.Verdict}}">{{capitalize $s.Verdict}}</span>
+      {{- if $s.CheckTotal}}<span class="stat-chip"><strong>Checks</strong> {{$s.ChecksPassed}} passed{{if $s.ChecksFailed}} · {{$s.ChecksFailed}} failed{{end}}{{if $s.ChecksSkipped}} · {{$s.ChecksSkipped}} skipped{{end}} <em>({{if $s.ChecksCollected}}collected{{else}}reported{{end}})</em></span>{{end}}
+      {{- if or $s.FilesChanged $s.UntrackedCount}}<span class="stat-chip"><strong>Code</strong> {{$s.FilesChanged}} changed{{if $s.UntrackedCount}} · {{$s.UntrackedCount}} untracked{{end}} · +{{$s.Additions}} / -{{$s.Deletions}}</span>{{end}}
+      {{- if or $s.MetricsImproved $s.MetricsRegressed}}<span class="stat-chip"><strong>Metrics</strong> {{$s.MetricsImproved}} improved · {{$s.MetricsRegressed}} regressed</span>{{end}}
+      {{- with join " / " (text .Session "agent") (text .Session "model")}}<span class="stat-chip"><strong>Agent</strong> {{.}}</span>{{end}}
+      {{- if present .Session "durationMs"}}<span class="stat-chip"><strong>Duration</strong> {{seconds .Session.durationMs}}s</span>{{end}}</div>
+    {{with .Session.task}}<p class="session-task"><strong>Task:</strong> {{.}}</p>{{end}}
+    {{if or .Session.risks .Session.gaps}}<div class="verdict-callouts">{{range .Session.risks}}<div class="callout callout-risk"><strong>Risk</strong> {{.}}</div>{{end}}{{range .Session.gaps}}<div class="callout callout-gap"><strong>Gap</strong> {{.}}</div>{{end}}</div>{{end}}
+  </section>{{end}}
+
+{{define "section"}}
+{{- if eq .Kind "article" -}}
+  {{range .Spec.paragraphs}}<p>{{.}}</p>{{end}}
+  {{- with .Spec.bullets}}<ul class="summary-bullets">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  {{- range .Spec.callouts}}<div class="callout callout-{{.kind}}"><strong>{{capitalize .kind}}</strong> {{.text}}</div>{{end}}
+{{- else if .MediaKind -}}{{template "media" .}}
+{{- else if eq .Kind "diagram" -}}{{template "diagram" .}}
+{{- else if eq .Kind "diagram-compare" -}}{{template "diagram-compare" .}}
+{{- else if eq .Kind "git-diff" -}}{{template "git-diff" .}}
+{{- else if eq .Kind "file-tree" -}}
+  <p>Directory <code>{{.Spec.path}}</code> · Depth {{.Spec.depth}}</p>{{if .Truncated}}<p>Showing the first 4,000 entries.</p>{{end}}{{if .Nodes}}<div data-tree><label class="toolbar" hidden data-enhance>Filter files <input type="search"></label>
+          <p role="status" hidden>No matching paths.</p>{{template "tree" .Nodes}}</div>{{else}}<p>No entries.</p>{{end}}
+{{- else if eq .Kind "worktrees" -}}
+  <div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">Worktree</th><th scope="col">Branch</th><th scope="col">Commit</th><th scope="col">Changes</th><th scope="col">State</th></tr></thead>
+    <tbody>{{range .Worktrees}}<tr>{{range $i, $value := .}}{{if eq $i 0}}<th scope="row">{{$value}}</th>{{else}}<td>{{$value}}</td>{{end}}{{end}}</tr>{{end}}</tbody>
+  </table></div>
+{{- else if eq .Kind "metrics" -}}{{template "metrics" .Metrics}}
+{{- else if eq .Kind "test-results" -}}{{template "checks" .}}
+{{- end -}}
+{{end}}
+
+{{define "tree"}}<ul class="file-tree">{{range .}}<li data-entry="{{.Name}}">{{if .Children}}<details><summary>{{template "tree-label" .}}</summary>{{template "tree" .Children}}</details>{{else}}<span>{{template "tree-label" .}}</span>{{end}}</li>{{end}}</ul>{{end}}
+{{define "tree-label"}}{{.Name}}{{if eq .Kind "directory"}}/{{else if eq .Kind "link"}} ↗{{end}}{{end}}
+
+{{define "metrics"}}<div class="table-scroll" tabindex="0"><table>
+    <thead><tr><th scope="col">Measurement</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Delta</th><th scope="col">Change</th><th scope="col">Target</th></tr></thead>
+    <tbody>{{range .}}<tr>
+      <th scope="row">{{.Name}}</th>
+      <td>{{.Before}}{{template "unit" .}}</td>
+      <td>{{.After}}{{template "unit" .}}<div class="metric-bars" aria-hidden="true">
+      <span class="bar-before" style="width:{{.BeforeWidth}}%"></span>
+      <span class="bar-after bar-{{.Tone}}" style="width:{{.AfterWidth}}%"></span>
+    </div></td>
+      <td><span class="delta delta-{{.Tone}}">{{.Delta}}{{template "unit" .}}</span></td>
+      <td><span class="delta delta-{{.Tone}}">{{.Percent}}</span></td>
+      <td>{{if .Target}}<span class="badge badge-{{if .Hit}}ok{{else}}fail{{end}}">{{if .Hit}}Pass{{else}}Miss{{end}} ({{.Target}}{{template "unit" .}})</span>{{else}}—{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>{{end}}
+{{define "unit"}}{{if .Unit}} {{.Unit}}{{end}}{{end}}
+
+{{define "checks"}}<ul class="checks">{{range .Checks}}<li>{{$item := .Spec -}}
+  {{- if or $item.command $item.detail $item.output .Asset -}}
+  <details{{if eq $item.status "failed"}} open{{end}}><summary>{{template "check-label" $item}}</summary><div class="check-body">
+    {{- with $item.command}}<p class="check-cmd"><code>$ {{.}}</code></p>{{end}}
+    {{- with $item.detail}}<p>{{.}}</p>{{end}}
+    {{- with $item.output}}<pre>{{.}}</pre>{{end}}
+    {{- with .Asset}}<p><a href="{{index $.URLs .}}" download>Download full log</a></p>{{end}}
+  </div></details>
+  {{- else -}}<div class="check-line">{{template "check-label" $item}}</div>{{end}}</li>{{end}}</ul>{{end}}
+
+{{define "check-label"}}<span class="status-pill status-{{checkTone .status}}">{{.status}}</span> <span>{{.name}}</span> <small>{{.source}}{{if present . "durationMs"}} · {{number .durationMs}}ms{{end}}{{if present . "exitCode"}} · exit {{number .exitCode}}{{end}}</small>{{end}}

@@ -2,85 +2,45 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
-  workflow_dispatch:
-
-permissions:
-  contents: write
+    tags: ["v0.3.0-rc.*", "v0.3.0"]
 
 jobs:
   build:
-    strategy:
-      matrix:
-        include:
-          - target: bun-linux-x64
-            bin: showme
-            asset: showme-linux-x64.tar.gz
-            os: ubuntu-latest
-          - target: bun-linux-arm64
-            bin: showme
-            asset: showme-linux-arm64.tar.gz
-            os: ubuntu-latest
-          - target: bun-darwin-arm64
-            bin: showme
-            asset: showme-darwin-arm64.tar.gz
-            os: macos-latest
-          - target: bun-darwin-x64
-            bin: showme
-            asset: showme-darwin-x64.tar.gz
-            os: macos-latest
-          - target: bun-windows-x64
-            bin: showme.exe
-            asset: showme-windows-x64.zip
-            os: windows-latest
-          - target: bun-windows-arm64
-            bin: showme.exe
-            asset: showme-windows-arm64.zip
-            os: windows-latest
-
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun install --frozen-lockfile
-      - run: bun run check && bun test
-      - run: bun build --compile --minify --target=${{ matrix.target }} ./packages/cli/bin.ts --outfile dist/${{ matrix.bin }}
-      - if: runner.os != 'Windows'
-        run: tar -czf "dist/${{ matrix.asset }}" -C dist "${{ matrix.bin }}"
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        run: Compress-Archive -Path "dist/${{ matrix.bin }}" -DestinationPath "dist/${{ matrix.asset }}" -Force
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.asset }}
-          path: dist/${{ matrix.asset }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ github.ref_name }}
 
   release:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Confirm the preview was published
+        if: github.ref_name == 'v0.3.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh release view v0.3.0-rc.1 --json isPrerelease --jq .isPrerelease)" = true
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
-      - name: Read release notes
-        run: |
-          awk -v version="${GITHUB_REF_NAME#v}" '
-            $0 == "## " version { notes = 1; next }
-            /^## / { notes = 0 }
-            notes && NF
-          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
-      - name: Generate checksums
+      - name: Write checksums and verify archive count
         run: |
           cd artifacts
+          test "$(find . -maxdepth 1 -type f -name 'showme-*' | wc -l)" -eq 6
           sha256sum showme-* > checksums.txt
       - uses: softprops/action-gh-release@v2
         with:
-          body_path: ${{ runner.temp }}/release-notes.md
+          prerelease: ${{ contains(github.ref_name, '-rc.') }}
+          make_latest: ${{ github.ref_name == 'v0.3.0' }}
+          body: |
+            Standalone Show Me archives for Linux, macOS and Windows.
+            See [the changelog](https://github.com/Fl4nor/show-me/blob/${{ github.ref_name }}/CHANGELOG.md) for details.
           files: |
             artifacts/showme-*
             artifacts/checksums.txt
+          fail_on_unmatched_files: true

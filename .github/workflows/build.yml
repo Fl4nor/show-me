@@ -1,0 +1,129 @@
+name: Build and verify Go archives
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: v0.3.0-rc.1
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+            goarch: amd64
+            os: linux
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            goarch: arm64
+            os: linux
+          - runner: macos-15-intel
+            arch: x64
+            goarch: amd64
+            os: darwin
+          - runner: macos-15
+            arch: arm64
+            goarch: arm64
+            os: darwin
+          - runner: windows-2025
+            arch: x64
+            goarch: amd64
+            os: windows
+            compiler: x86_64
+            compiler_sha256: b9b68a4d276e16fa25802aaba458e4638f64b3884c290aaccdc2d87083b6ca35
+          - runner: windows-11-arm
+            arch: arm64
+            goarch: arm64
+            os: windows
+            compiler: aarch64
+            compiler_sha256: 312593669435bd0bfc1a43ac3fba23c8b27e0610bade88b2738e5a01702a99ba
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: '1'
+      GOTOOLCHAIN: local
+      SHOWME_BUILD_TAG: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          architecture: ${{ matrix.arch }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - if: matrix.os == 'windows'
+        shell: pwsh
+        env:
+          COMPILER_ARCH: ${{ matrix.compiler }}
+          COMPILER_SHA256: ${{ matrix.compiler_sha256 }}
+        run: |
+          $Package = "llvm-mingw-20260616-ucrt-$env:COMPILER_ARCH"
+          $Archive = Join-Path $env:RUNNER_TEMP "$Package.zip"
+          curl.exe --retry 3 -fsSL "https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/$Package.zip" -o $Archive
+          if ($LASTEXITCODE -ne 0) { throw "LLVM-MinGW download failed" }
+          if ((Get-FileHash $Archive).Hash -ne $env:COMPILER_SHA256) { throw "LLVM-MinGW checksum mismatch" }
+          tar.exe -xf $Archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "LLVM-MinGW extraction failed" }
+          (Join-Path $env:RUNNER_TEMP "$Package/bin") >> $env:GITHUB_PATH
+          "CC=$env:COMPILER_ARCH-w64-mingw32-clang" >> $env:GITHUB_ENV
+      - run: |
+          test "$(go env GOHOSTARCH)" = "${{ matrix.goarch }}"
+          test "$(go env GOHOSTOS)" = "${{ matrix.os }}"
+          bun install --frozen-lockfile
+          go generate ./...
+          go test ./...
+          go vet ./...
+      - name: Build, test and package the standalone executable
+        id: package
+        env:
+          PLATFORM: ${{ matrix.os }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export SHOWME_BUILD_VERSION="${SHOWME_BUILD_TAG#v}"
+          bin=showme
+          if [[ $PLATFORM == windows ]]; then bin+=.exe; fi
+          scripts/build.sh "dist/$bin"
+          test "$(./dist/$bin --version)" = "$SHOWME_BUILD_VERSION"
+          bun tests/smoke.ts "dist/$bin"
+          asset="showme-$PLATFORM-$ARCH"
+          if [[ $PLATFORM == windows ]]; then
+            asset+=.zip
+            ARCHIVE="dist/$asset" BINARY="dist/$bin" pwsh -NoProfile -Command 'Compress-Archive -LiteralPath $env:BINARY -DestinationPath $env:ARCHIVE -CompressionLevel Optimal'
+          else
+            asset+=.tar.gz
+            tar -C dist -cf - "$bin" | gzip -n -9 > "dist/$asset"
+          fi
+          size=$(wc -c < "dist/$asset")
+          echo "$asset: $size bytes"
+          test "$size" -le 5000000
+          echo "asset=dist/$asset" >> "$GITHUB_OUTPUT"
+      - name: Test PowerShell installer
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: ./tests/install-ps.ps1 "${{ steps.package.outputs.asset }}"
+      - name: Test shell installer
+        if: matrix.os != 'windows'
+        run: bun tests/install-sh.ts "${{ steps.package.outputs.asset }}"
+      - name: Check compatibility, offline reports and performance
+        if: matrix.os == 'linux' && matrix.arch == 'x64'
+        run: |
+          bun ./node_modules/typescript/bin/tsc --noEmit --target esnext --module preserve --moduleResolution bundler --allowImportingTsExtensions --types bun --skipLibCheck --strict packages/renderer/assets.d.ts packages/cli/bin.ts tests/*.ts internal/quickjs/*.ts
+          bun test
+          bun tests/compat.ts dist/showme
+          bun tests/offline.ts dist/showme
+          bun tests/bench.ts dist/showme
+      - uses: actions/upload-artifact@v4
+        with:
+          name: showme-${{ matrix.os }}-${{ matrix.arch }}
+          path: ${{ steps.package.outputs.asset }}
+          if-no-files-found: error

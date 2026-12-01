@@ -6,7 +6,6 @@ import { dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import * as z from "zod";
-import pkg from "../../package.json";
 import skillMd from "../../skills/show-me/SKILL.md" with { type: "text" };
 import skillEvidenceMd from "../../skills/show-me/references/evidence.md" with { type: "text" };
 import skillAgentYaml from "../../skills/show-me/agents/openai.yaml" with { type: "text" };
@@ -28,13 +27,7 @@ import {
   type SectionType,
   type TestItem,
 } from "../schema/index.ts";
-import {
-  computeReportStats,
-  renderHub,
-  renderReport,
-  type Report,
-  type ResolvedSection,
-} from "../renderer/index.ts";
+import type { Report, ResolvedSection } from "../renderer/index.ts";
 
 const help = `Usage:
   showme render <report.yaml|report.json> [--open] [--no-open] [--portable]
@@ -66,12 +59,13 @@ const media = {
   })),
 };
 
-function refreshHub(showmeRoot: string) {
+async function refreshHub(showmeRoot: string) {
+  const { renderHub } = await import("../renderer/index.ts");
   const reportsRoot = join(showmeRoot, "reports");
   const entries = collectHubReports(reportsRoot);
   const hubPath = join(showmeRoot, "index.html");
   mkdirSync(showmeRoot, { recursive: true });
-  writeFileSync(hubPath, renderHub(entries, pkg.version));
+  writeFileSync(hubPath, renderHub(entries, "0.2.0"));
   return hubPath;
 }
 
@@ -215,6 +209,7 @@ async function collectReport(data: unknown, input: { path: string; source: strin
       }
     }
 
+    const { computeReportStats, renderReport } = await import("../renderer/index.ts");
     const stats = computeReportStats(resolved, manifest.session);
     const report: Report = {
       title: manifest.title,
@@ -226,7 +221,7 @@ async function collectReport(data: unknown, input: { path: string; source: strin
         title: manifest.title,
         summary: manifest.summary,
         createdAt,
-        rendererVersion: pkg.version,
+        rendererVersion: "0.2.0",
         git: gitContext(cwd),
         session: manifest.session,
         stats,
@@ -239,7 +234,7 @@ async function collectReport(data: unknown, input: { path: string; source: strin
     writeFileSync(join(directory, manifestName), input?.source ?? JSON.stringify(manifest, null, 2) + "\n");
     writeFileSync(join(directory, "metadata.json"), JSON.stringify(report.metadata, null, 2) + "\n");
     if (portable) writeFileSync(join(directory, "portable.html"), renderReport(report, directory, true));
-    refreshHub(showmeRoot);
+    await refreshHub(showmeRoot);
     return output;
   } catch (error) {
     rmSync(directory, { recursive: true, force: true });
@@ -277,7 +272,7 @@ export async function main(args: string[]) {
     return;
   }
   if (command === "--version") {
-    console.log(pkg.version);
+    console.log("0.2.0");
     return;
   }
   if (command === "schema") {
@@ -300,7 +295,7 @@ export async function main(args: string[]) {
 
   if (command === "hub") {
     const { values } = parseArgs({ args: rest, options: { "no-open": { type: "boolean" } } });
-    const hubPath = refreshHub(join(cwd, ".showme"));
+    const hubPath = await refreshHub(join(cwd, ".showme"));
     console.log(hubPath);
     if (!values["no-open"]) await openReport(hubPath);
     return;

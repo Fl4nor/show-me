@@ -1,3 +1,6 @@
 /node_modules/
 /.showme/
 /dist/
+
+/internal/quickjs/mermaid.qbc
+/internal/quickjs/diff.qbc

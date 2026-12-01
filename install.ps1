@@ -37,47 +37,45 @@ $TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("showme-install-" + [Syst
 New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
 
 try {
-  $ArchivePath = Join-Path $TmpDir $Asset
   $ChecksumsPath = Join-Path $TmpDir "checksums.txt"
   $ExtractDir = Join-Path $TmpDir "extract"
   $OldProgress = $ProgressPreference
   $ProgressPreference = "SilentlyContinue"
 
   try {
+    Invoke-WebRequest -Uri "$BaseUrl/checksums.txt" -OutFile $ChecksumsPath -UseBasicParsing
+    $Expected = $null
+    foreach ($Line in Get-Content -LiteralPath $ChecksumsPath) {
+      if ($Line -match '^([0-9a-fA-F]{64})\s+(.+)$' -and $Matches[2].Trim() -eq $Asset) {
+        $Expected = $Matches[1].ToLowerInvariant()
+        break
+      }
+    }
+    if (-not $Expected) {
+      throw "Missing checksum for $Asset"
+    }
+    $ArchivePath = Join-Path $TmpDir $Asset
     Write-Host "Downloading $Asset from $BaseUrl..."
     Invoke-WebRequest -Uri "$BaseUrl/$Asset" -OutFile $ArchivePath -UseBasicParsing
-
-    $HasChecksums = $false
-    try {
-      Invoke-WebRequest -Uri "$BaseUrl/checksums.txt" -OutFile $ChecksumsPath -UseBasicParsing
-      $HasChecksums = $true
-    } catch {
-      $HasChecksums = $false
-    }
-
-    if ($HasChecksums) {
-      $Expected = $null
-      foreach ($Line in Get-Content -Path $ChecksumsPath) {
-        if ($Line -match '^([0-9a-fA-F]{64})\s+(.+)$' -and $Matches[2].Trim() -eq $Asset) {
-          $Expected = $Matches[1].ToLowerInvariant()
-          break
-        }
-      }
-      if ($Expected) {
-        $Actual = (Get-FileHash -Path $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($Expected -ne $Actual) {
-          throw "Checksum mismatch for $Asset"
-        }
-      }
+    $Actual = (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($Expected -ne $Actual) {
+      throw "Checksum mismatch for $Asset"
     }
   } finally {
     $ProgressPreference = $OldProgress
   }
 
-  Expand-Archive -Path $ArchivePath -DestinationPath $ExtractDir -Force
+  Expand-Archive -LiteralPath $ArchivePath -DestinationPath $ExtractDir -Force
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
   $TargetPath = Join-Path $InstallDir "showme.exe"
-  Move-Item -Path (Join-Path $ExtractDir "showme.exe") -Destination $TargetPath -Force
+  Move-Item -LiteralPath (Join-Path $ExtractDir "showme.exe") -Destination $TargetPath -Force
+  $OldLaunchers = @("showme", "showme.cmd")
+  foreach ($Launcher in $OldLaunchers) {
+    $OldPath = Join-Path $InstallDir $Launcher
+    if (Test-Path -LiteralPath $OldPath -PathType Leaf) {
+      Remove-Item -LiteralPath $OldPath -Force
+    }
+  }
 
   $NormalizedInstallDir = $InstallDir.TrimEnd("\")
   $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")

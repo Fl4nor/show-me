@@ -1,0 +1,30 @@
+{{define "hub"}}<div class="hub-shell">
+  <main id="report" tabindex="-1">
+    <header class="intro">
+      <h1>Session Reports</h1>
+      <p>{{len .Entries}} generated {{if eq (len .Entries) 1}}report{{else}}reports{{end}} · Show Me {{.Version}}</p>
+    </header>
+    <div class="toolbar" data-enhance hidden>
+      <label>Filter <input type="search" data-hub-filter placeholder="title, branch, verdict..."></label>
+      <label>Verdict <select data-hub-verdict>
+        <option value="">All</option>
+        <option value="verified">Verified</option>
+        <option value="partial">Partial</option>
+        <option value="failed">Failed</option>
+        <option value="blocked">Blocked</option>
+        <option value="unverified">Unverified</option>
+      </select></label>
+    </div>
+    {{if .Entries}}<div class="table-scroll" tabindex="0"><table>
+          <thead><tr><th scope="col">Session</th><th scope="col">Verdict</th><th scope="col">Checks</th><th scope="col">Code</th><th scope="col">Branch</th><th scope="col">Generated</th></tr></thead>
+          <tbody>{{range .Entries}}<tr data-hub-row data-verdict="{{.Stats.Verdict}}" data-search="{{.Search}}">
+      <th scope="row"><a href="{{.Link}}">{{.Title}}</a>{{if .Summary}}<p class="hub-summary">{{.Summary}}</p>{{end}}</th>
+      <td><span class="badge verdict-{{.Stats.Verdict}}">{{.Stats.Verdict}}</span></td>
+      <td>{{if or .Stats.ChecksPassed .Stats.ChecksFailed}}{{.Stats.ChecksPassed}} passed{{if .Stats.ChecksFailed}} · {{.Stats.ChecksFailed}} failed{{end}}{{else}}—{{end}}</td>
+      <td>{{if .Stats.FilesChanged}}{{.Stats.FilesChanged}} files (+{{.Stats.Additions}}/-{{.Stats.Deletions}}){{else}}—{{end}}</td>
+      <td><code>{{none "—" .Branch}}</code></td>
+      <td><time datetime="{{.CreatedAt}}">{{timeLabel .CreatedAt}}</time></td>
+    </tr>{{end}}</tbody>
+        </table></div>{{else}}<p>No reports generated yet.</p>{{end}}
+  </main>
+</div>{{end}}

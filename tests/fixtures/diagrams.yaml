@@ -1,0 +1,40 @@
+title: Six Mermaid diagrams
+sections:
+  - type: diagram
+    code: |
+      flowchart TD
+        A[Fetch] --> B[Verify]
+        B --> C[Install]
+  - type: diagram
+    kind: sequence
+    code: |
+      sequenceDiagram
+        A->>B: Fetch
+        B-->>A: Asset
+  - type: diagram
+    kind: class
+    code: |
+      classDiagram
+        class Animal
+        class Dog
+        Animal <|-- Dog
+  - type: diagram
+    kind: state
+    code: |
+      stateDiagram-v2
+        [*] --> Pending
+        Pending --> Ready
+        Ready --> [*]
+  - type: diagram
+    kind: er
+    code: |
+      erDiagram
+        ORDER ||--|{ LINE : contains
+  - type: diagram
+    kind: data-flow
+    code: |
+      xychart-beta
+        title "Install time"
+        x-axis [bun, standalone]
+        y-axis "seconds" 0 --> 50
+        bar [1, 45]

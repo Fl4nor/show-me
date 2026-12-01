@@ -1,0 +1,62 @@
+Show tracked and untracked changes in a hierarchical tree against a Git revision, with optional file annotations.
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "git-diff"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base": {
+      "default": "HEAD",
+      "type": "string",
+      "minLength": 1
+    },
+    "layout": {
+      "default": "unified",
+      "type": "string",
+      "enum": [
+        "unified",
+        "split"
+      ]
+    },
+    "includeUntracked": {
+      "default": true,
+      "type": "boolean"
+    },
+    "includeUntrackedPatches": {
+      "default": false,
+      "type": "boolean"
+    },
+    "annotations": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "additionalProperties": false
+}

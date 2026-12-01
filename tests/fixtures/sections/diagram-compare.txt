@@ -1,0 +1,88 @@
+Compare before and after architecture, sequence, or data-flow diagrams side by side.
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "diagram-compare"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "default": "architecture",
+      "type": "string",
+      "enum": [
+        "architecture",
+        "sequence",
+        "data-flow",
+        "state",
+        "class",
+        "er"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "before": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "default": "mermaid",
+          "type": "string",
+          "enum": [
+            "mermaid",
+            "svg"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "after": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "default": "mermaid",
+          "type": "string",
+          "enum": [
+            "mermaid",
+            "svg"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "additionalProperties": false
+}

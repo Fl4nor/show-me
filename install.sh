@@ -54,28 +54,33 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-echo "Downloading ${ASSET} from ${BASE_URL}..."
-if ! curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"; then
-  [ "$OS" != "windows" ] || exit 1
-  # Releases before v0.2.0 shipped an uncompressed binary.
+checksum_for() {
+  awk -v f="$1" '$2 == f {print $1; exit}' "${TMP}/checksums.txt"
+}
+
+curl -fsSL "${BASE_URL}/checksums.txt" -o "${TMP}/checksums.txt"
+EXPECTED="$(checksum_for "$ASSET")"
+if [ -z "$EXPECTED" ] && [ "$OS" != "windows" ]; then
+  # v0.1.0 shipped uncompressed executables.
   ASSET="$LEGACY_ASSET"
   ARCHIVE_EXT=""
-  curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"
+  EXPECTED="$(checksum_for "$ASSET")"
+fi
+if [ -z "$EXPECTED" ]; then
+  echo "Missing checksum for ${ASSET}" >&2
+  exit 1
 fi
 
-if curl -fsSL "${BASE_URL}/checksums.txt" -o "${TMP}/checksums.txt" 2>/dev/null; then
-  EXPECTED="$(awk -v f="${ASSET}" '$2 == f {print $1; exit}' "${TMP}/checksums.txt")"
-  if [ -n "$EXPECTED" ]; then
-    if command -v sha256sum >/dev/null 2>&1; then
-      ACTUAL="$(sha256sum "${TMP}/${ASSET}" | awk '{print $1}')"
-    else
-      ACTUAL="$(shasum -a 256 "${TMP}/${ASSET}" | awk '{print $1}')"
-    fi
-    if [ "$EXPECTED" != "$ACTUAL" ]; then
-      echo "Checksum mismatch for ${ASSET}" >&2
-      exit 1
-    fi
-  fi
+echo "Downloading ${ASSET} from ${BASE_URL}..."
+curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "${TMP}/${ASSET}" | awk '{print $1}')"
+else
+  ACTUAL="$(shasum -a 256 "${TMP}/${ASSET}" | awk '{print $1}')"
+fi
+if [ "$EXPECTED" != "$ACTUAL" ]; then
+  echo "Checksum mismatch for ${ASSET}" >&2
+  exit 1
 fi
 
 if [ -z "$ARCHIVE_EXT" ]; then
@@ -99,6 +104,9 @@ fi
 mkdir -p "$INSTALL_DIR"
 chmod +x "${TMP}/${BIN_NAME}"
 mv "${TMP}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
+if [ "$OS" = "windows" ]; then
+  rm -f "${INSTALL_DIR}/showme" "${INSTALL_DIR}/showme.cmd"
+fi
 
 echo "Installed showme to ${INSTALL_DIR}/${BIN_NAME}"
 echo "Run 'showme install-skill' to install the agent skill."

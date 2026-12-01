@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { checked, diagrams, temp } from "./fixtures.ts";
+
+const cli = resolve(process.argv[2] ?? "dist/showme");
+const cwd = temp();
+try {
+  const bin = join(cwd, "Empty path");
+  mkdirSync(bin);
+  const env = { PATH: bin };
+  assert.match(checked(cwd, [cli, "--version"], env), /^0\.3\.0(?:-rc\.\d+)?$/);
+  const path = checked(cwd, [cli, "render", diagrams, "--portable", "--no-open"], env);
+  const html = readFileSync(join(dirname(path), "portable.html"), "utf8");
+  assert.equal((html.match(/class="diagram-canvas"><svg/g) || []).length, 6);
+  assert.match(readFileSync(join(cwd, ".showme", "index.html"), "utf8"), /Six Mermaid diagrams/);
+  const skill = checked(cwd, [cli, "install-skill", "--dir", "Skill with spaces"], env);
+  assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /showme verify/);
+  const artifact = checked(cwd, [cli, "verify", "--cmd", 'echo "quoted value" && echo ERR >&2 && exit 7', "--out", "my checks.json"]);
+  const check = JSON.parse(readFileSync(artifact, "utf8")).checks[0];
+  assert.equal(check.exitCode, 7);
+  assert.equal(check.status, "failed");
+  assert.match(check.output, /quoted value[\s\S]+ERR/);
+  console.log("CLI, diagrams, checks and skill passed. Portable rendering succeeded with an empty PATH.");
+} finally {
+  rmSync(cwd, { force: true, recursive: true });
+}

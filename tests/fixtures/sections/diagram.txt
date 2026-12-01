@@ -1,0 +1,52 @@
+Render an offline Mermaid or local SVG diagram (architecture, sequence, data-flow, state, class, er).
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "diagram"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "default": "architecture",
+      "type": "string",
+      "enum": [
+        "architecture",
+        "sequence",
+        "data-flow",
+        "state",
+        "class",
+        "er"
+      ]
+    },
+    "format": {
+      "default": "mermaid",
+      "type": "string",
+      "enum": [
+        "mermaid",
+        "svg"
+      ]
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "additionalProperties": false
+}

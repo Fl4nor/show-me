@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { gitDiff, worktrees } from "../packages/collectors/index.ts";
 
 const project = join(import.meta.dir, "..");
-const cli = join(project, "showme");
+const cli = join(project, "packages", "cli", "bin.ts");
 const temporary: string[] = [];
 function fixture() {
   const path = realpathSync(mkdtempSync(join(tmpdir(), "showme-test-")));

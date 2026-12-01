@@ -1,0 +1,62 @@
+Show measurements, signed/percentage deltas, and polarity (better: lower|higher|neutral).
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "metrics"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "items": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "before": {
+            "type": "number"
+          },
+          "after": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "better": {
+            "default": "neutral",
+            "type": "string",
+            "enum": [
+              "lower",
+              "higher",
+              "neutral"
+            ]
+          },
+          "target": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "before",
+          "after"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "type",
+    "items"
+  ],
+  "additionalProperties": false
+}
