@@ -26,13 +26,17 @@ try {
   rmSync(join(cwd, ".showme"), { recursive: true });
 
   const profile = join(cwd, "chrome");
-  browser = Bun.spawn([chrome, "--headless", "--no-first-run", "--disable-background-networking", "--no-proxy-server",
+  const log = join(cwd, "chromium.log");
+  browser = Bun.spawn([chrome, "--headless", "--no-first-run", "--disable-background-networking", "--disable-dev-shm-usage", "--no-proxy-server",
     "--user-data-dir=" + profile, "--remote-debugging-port=0", "about:blank"], {
-    cwd, stdout: "ignore", stderr: "ignore",
+    cwd, stdout: "ignore", stderr: Bun.file(log),
   });
   const portFile = join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 200 && !existsSync(portFile) && browser.exitCode === null; i++) await Bun.sleep(50);
-  assert.ok(existsSync(portFile), "Chromium did not start");
+  for (let i = 0; i < 600 && !existsSync(portFile) && browser.exitCode === null; i++) await Bun.sleep(50);
+  if (!existsSync(portFile)) {
+    const details = existsSync(log) ? readFileSync(log, "utf8") : "";
+    throw Error("Chromium did not start\n" + details);
+  }
   const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
   socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
   const ws = socket;
