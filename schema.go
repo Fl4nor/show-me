@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"regexp"
 	"slices"
@@ -276,7 +278,15 @@ func decodeManifest(source []byte, isJSON bool) (any, error) {
 		return value, err
 	}
 	var document yaml.Node
-	if err := yaml.Unmarshal(source, &document); err != nil {
+	decoder := yaml.NewDecoder(bytes.NewReader(source))
+	if err := decoder.Decode(&document); err != nil {
+		return nil, err
+	}
+	var extra yaml.Node
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return nil, errors.New("manifest: expected a single YAML document")
+		}
 		return nil, err
 	}
 	// The CLI treats plain ISO dates as strings, including metadata timestamps.

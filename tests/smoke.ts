@@ -21,6 +21,12 @@ try {
   assert.equal(check.exitCode, 7);
   assert.equal(check.status, "failed");
   assert.match(check.output, /quoted value[\s\S]+ERR/);
+  const writes = ["first", "second", "third"].map((name) =>
+    Bun.spawn([cli, "verify", "--cmd", "echo " + name, "--out", artifact, "--append"], {
+      cwd, stdout: "ignore",
+    }).exited);
+  assert.deepEqual(await Promise.all(writes), [0, 0, 0]);
+  assert.equal(JSON.parse(readFileSync(artifact, "utf8")).checks.length, 4);
   console.log("CLI, diagrams, checks and skill passed. Portable rendering succeeded with an empty PATH.");
 } finally {
   rmSync(cwd, { force: true, recursive: true });

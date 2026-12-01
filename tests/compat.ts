@@ -125,6 +125,14 @@ try {
     }
   }
 
+  writeFileSync(join(cwd, ".showme", "multiple.yaml"), [
+    "title: First", "sections: [{type: article, paragraphs: [First]}]", "---",
+    "title: Second", "sections: [{type: article, paragraphs: [Second]}]",
+  ].join("\n"));
+  for (const cli of [bunCLI, goCLI]) {
+    assert.equal(exec(cwd, [...cli, "render", ".showme/multiple.yaml"]).exitCode, 1);
+  }
+
   const before = readdirSync(join(cwd, ".showme", "reports")).length;
   const path = join(cwd, ".showme", "big.png");
   writeFileSync(path, "");

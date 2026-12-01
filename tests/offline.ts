@@ -77,9 +77,15 @@ try {
   await send("Network.emulateNetworkConditions", {
     offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
   });
-  const load = new Promise<void>((done) => { loaded = done; });
+  const load = new Promise<void>((done, fail) => {
+    const timeout = setTimeout(() => fail(Error("Report load timed out")), 10_000);
+    loaded = () => {
+      clearTimeout(timeout);
+      done();
+    };
+  });
   await send("Page.navigate", { url: pathToFileURL(portable).href });
-  await Promise.race([load, Bun.sleep(10_000).then(() => { throw Error("Report load timed out"); })]);
+  await load;
 
   const verify = () => {
     const find = (selector: string) => document.querySelector(selector) as HTMLElement;

@@ -10,7 +10,7 @@ $ProcessPath = $env:Path
 $env:SHOWME_INSTALL_DIR = Join-Path $Root "install path"
 $Executable = Join-Path $env:SHOWME_INSTALL_DIR "showme.exe"
 $env:SHOWME_VERSION = "latest"
-$script:Checksum = (Get-FileHash -LiteralPath $Archive).Hash
+$env:SHOWME_TEST_CHECKSUM = (Get-FileHash -LiteralPath $Archive).Hash
 
 function Invoke-WebRequest {
   param($Uri, $OutFile, [switch]$UseBasicParsing)
@@ -20,7 +20,7 @@ function Invoke-WebRequest {
     throw "Expected pinned release URL"
   }
   switch -Wildcard ($Uri) {
-    "*/checksums.txt" { "$script:Checksum  $Asset`n$('0' * 64)  showme-bun.zip" | Set-Content -LiteralPath $OutFile }
+    "*/checksums.txt" { "$env:SHOWME_TEST_CHECKSUM  $Asset`n$('0' * 64)  showme-bun.zip" | Set-Content -LiteralPath $OutFile }
     "*/$Asset" { Copy-Item -LiteralPath $Archive -Destination $OutFile }
     default { throw "Unexpected download $Uri" }
   }
@@ -50,7 +50,7 @@ try {
     if ((Get-Content -LiteralPath $File) -ne "keep") { throw "Lost $File during upgrade" }
   }
   $Before = (Get-FileHash -LiteralPath $Executable).Hash
-  $script:Checksum = '0' * 64
+  $env:SHOWME_TEST_CHECKSUM = '0' * 64
   try {
     & $Installer
     throw "Expected checksum failure"
@@ -61,6 +61,7 @@ try {
 } finally {
   Pop-Location
   $env:Path = $ProcessPath
+  Remove-Item Env:SHOWME_TEST_CHECKSUM -ErrorAction SilentlyContinue
   [Environment]::SetEnvironmentVariable("Path", $UserPath, "User")
   Remove-Item -LiteralPath $Root -Recurse -Force
 }

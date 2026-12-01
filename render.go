@@ -228,6 +228,12 @@ type metricView struct {
 }
 
 func jsNumber(number float64) string {
+	switch {
+	case math.IsInf(number, 1):
+		return "Infinity"
+	case math.IsInf(number, -1):
+		return "-Infinity"
+	}
 	if number == 0 {
 		return "0"
 	}
