@@ -9,6 +9,7 @@
 <p align="center">Low-cognitive-load offline HTML review reports for AI agent sessions—verification proof, before/after media, Mermaid diagrams, and a changed-file tree.</p>
 
 <p align="center">
+  <a href="https://go.dev/"><img alt="Go" src="https://img.shields.io/badge/Go-007D9C?style=flat-square&logo=go&logoColor=white" /></a>
   <a href="https://github.com/Fl4nor/show-me/releases"><img alt="release" src="https://img.shields.io/github/v/release/Fl4nor/show-me?style=flat-square&label=release" /></a>
   <a href="https://github.com/Fl4nor/show-me/actions/workflows/ci.yml"><img alt="build" src="https://img.shields.io/github/actions/workflow/status/Fl4nor/show-me/ci.yml?branch=main&style=flat-square&label=build" /></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/Fl4nor/show-me?style=flat-square&label=license" /></a>
@@ -42,20 +43,12 @@ irm https://raw.githubusercontent.com/Fl4nor/show-me/main/install.ps1 | iex
 showme install-skill
 ```
 
-To build from source, use Go 1.27.1, Bun 1.4.5, and a C compiler. On Windows, use LLVM-MinGW and set `CC` to the compiler for your architecture.
-
-```sh
-bun install --frozen-lockfile
-go generate ./...
-scripts/build.sh
-```
-
-The generated executable is in `dist/`. Installed copies require Git for Git commands and the system shell for `verify`. Run `go test ./...` after generation. The TypeScript CLI under `packages/cli` serves as the v0.2.0 compatibility reference.
+Installed copies require Git for Git commands and the system shell for `verify`. See the [build workflow](.github/workflows/build.yml) for source build steps.
 
 ## Usage
 
 ```sh
-showme verify --cmd "bun test" --out .showme/checks.json --append
+showme verify --cmd "go test ./..." --out .showme/checks.json --append
 showme render report.yaml --open --portable
 showme diff --base HEAD --untracked
 showme image before.png after.png
