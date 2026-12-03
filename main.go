@@ -15,7 +15,7 @@ import (
 
 var version = "0.5.0"
 
-//go:embed tests/fixtures/help.txt tests/fixtures/sections/*.txt skills/show-me
+//go:embed tests/fixtures/sections/*.txt skills/show-me
 var cliFiles embed.FS
 
 func main() {
@@ -76,12 +76,15 @@ func flags(input []string, allowPos bool, booleans, values string) (args, error)
 
 func run(argv []string) error {
 	if len(argv) == 0 || argv[0] == "--help" || argv[0] == "-h" {
-		return printFile("tests/fixtures/help.txt")
+		return showHelp("")
 	}
 	command, rest := argv[0], argv[1:]
 	for _, arg := range rest {
-		if arg == "--help" {
-			return printFile("tests/fixtures/help.txt")
+		if arg == "--" {
+			break
+		}
+		if arg == "--help" || arg == "-h" {
+			return showHelp(command)
 		}
 	}
 	switch command {
@@ -100,13 +103,13 @@ func run(argv []string) error {
 		_, err := os.Stdout.Write(manifestSchemaJSON)
 		return err
 	case "help":
-		if len(rest) == 1 && !strings.ContainsAny(rest[0], "/\\") {
-			name := "tests/fixtures/sections/" + rest[0] + ".txt"
-			if err := printFile(name); err == nil || !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
+		if len(rest) == 0 {
+			return showHelp("")
 		}
-		return errors.New("Usage: showme help <section-type>")
+		if len(rest) == 1 {
+			return showTopic(rest[0])
+		}
+		return errors.New("Usage: showme help [command|section-type]")
 	case "skill":
 		if len(rest) > 0 && rest[0] == "show" {
 			switch {

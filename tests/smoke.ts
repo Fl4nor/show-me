@@ -12,6 +12,17 @@ try {
   const version = checked(cwd, [cli, "--version"], env);
   assert.match(version, /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
   assert.equal(checked(cwd, [cli, "version"], env), version);
+  const help = checked(cwd, [cli, "--help"], env);
+  assert.match(help, /^Show Me · HTML reports with evidence\n/);
+  assert.match(help, /^Reports\n[\s\S]+^Evidence\n[\s\S]+^Tools\n/m);
+  assert.doesNotMatch(help, /\x1b/);
+  assert.equal(checked(cwd, [cli, "help"], env), help);
+  const renderHelp = checked(cwd, [cli, "render", "-h"], env);
+  assert.match(renderHelp, /showme render <manifest.yaml\|manifest.json>.*--portable/);
+  assert.equal(checked(cwd, [cli, "help", "render"], env), renderHelp);
+  assert.match(checked(cwd, [cli, "skill", "--help"], env), /showme skill show/);
+  assert.match(checked(cwd, [cli, "worktrees", "--help"], env), /showme worktrees \[--no-open\]/);
+  assert.match(checked(cwd, [cli, "help", "worktrees"], env), /"const": "worktrees"/);
   assert.match(checked(cwd, [cli, "browse"], env), /No reports yet/);
   assert.deepEqual(JSON.parse(checked(cwd, [cli, "browse", "--json"], env)), []);
   const path = checked(cwd, [cli, "render", diagrams, "--portable", "--no-open"], env);

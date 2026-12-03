@@ -50,15 +50,11 @@ function sameReport(bun: string, go: string, portable: boolean) {
 
 try {
   assert.deepEqual(JSON.parse(checked(cwd, [...goCLI, "schema"])), JSON.parse(checked(cwd, [...bunCLI, "schema"])));
-  for (const args of [[], ["-h"], ["render", "--help"], ...names.map((name) => ["help", name])]) {
-    const help = checked(cwd, [...goCLI, ...args])
-      .replace("  showme update\n", "")
-      .replace("  showme browse [--json]\n", "")
-      .replace("  showme skill show [references/evidence.md]\n", "");
-    assert.equal(help, checked(cwd, [...bunCLI, ...args]));
+  for (const name of names) {
+    assert.equal(checked(cwd, [...goCLI, "help", name]), checked(cwd, [...bunCLI, "help", name]));
   }
   for (const args of [
-    ["help"], ["--unknown"], ["schema", "unexpected"], ["render"], ["render", "--wat"], ["render", "--open=false"],
+    ["help", "unknown-topic"], ["--unknown"], ["schema", "unexpected"], ["render"], ["render", "--wat"], ["render", "--open=false"],
     ["view"], ["verify"], ["image", "one"], ["video", "one"], ["audio", "one"], ["tree", "--depth", "11"],
     ["tree", "--depth"], ["worktrees", "extra"], ["hub", "extra"], ["install-skill", "extra"],
   ]) {
