@@ -27,11 +27,11 @@
           <ul>{{template "diff-tree" (diffArgs . $.Layout)}}</ul>
         </details></li>{{end}}
 {{- range .Files}}<li class="tree-file" data-diff-entry data-status="{{.Code}}" data-search="{{.Search}}">
-          {{if .Stub}}<div class="untracked-leaf">
+          {{if .Stub}}<div class="untracked-leaf" id="{{.Anchor}}">
               {{template "diff-status" .}}
               <code>{{.Label}}</code>
               {{template "diff-group" .}}
-              <small>untracked path only</small>
+              <small>untracked path only</small>{{with .Source}} {{template "open-original" (original . "Open original")}}{{end}}
               {{with .Summary}}<p class="file-rationale">{{.}}</p>{{end}}
             </div>{{else}}<details class="changed-file" id="{{.Anchor}}">
             <summary>
@@ -43,6 +43,7 @@
             </summary>
             <div class="changed-file-body">
               {{with .Summary}}<p class="file-rationale">{{.}}</p>{{end}}
+              {{with .Source}}<p>{{template "open-original" (original . "Open original")}}</p>{{end}}
               {{template "patch" (patchArgs . $.Layout)}}
             </div>
           </details>{{end}}

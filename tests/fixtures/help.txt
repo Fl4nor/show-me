@@ -1,6 +1,7 @@
 Usage:
   showme version | showme --version
   showme render <report.yaml|report.json> [--open] [--no-open] [--portable]
+  showme view <index.html>
   showme verify --cmd <command> [--name <label>] [--out <checks.json>] [--append] [--no-open]
   showme diff [--base HEAD] [--layout unified|split] [--untracked] [--portable] [--no-open]
   showme image <before> <after> [--portable] [--no-open]
@@ -16,4 +17,4 @@ Usage:
 
 Reports write to .showme/reports/ and update .showme/index.html.
 --portable also writes portable.html (up to 16 MiB of embedded evidence).
-Sections: article, image-compare, video-compare, audio-compare, diagram, diagram-compare, git-diff, file-tree, worktrees, metrics, test-results
+Sections: article, data, acceptance-criteria, image-compare, video-compare, audio-compare, diagram, diagram-compare, git-diff, file-tree, worktrees, metrics, test-results

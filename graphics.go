@@ -26,6 +26,7 @@ func (g *reportGraphics) Close() {
 var svgScript = regexp.MustCompile(`(?is)<script.*?</script>`)
 var svgEvent = regexp.MustCompile(`(?i)\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)`)
 var svgJavascript = regexp.MustCompile(`(?i)javascript:`)
+var patchHunk = regexp.MustCompile(`(?m)^@@ .* @@`)
 
 func (g *reportGraphics) diagram(format, source string) (template.HTML, error) {
 	if format == "svg" {
@@ -54,6 +55,7 @@ func (g *reportGraphics) patch(patch string) (patchView, error) {
 		lines := strings.SplitN(patch, "\n", 251)
 		view.Text = strings.Join(lines[:min(250, len(lines))], "\n")
 	}
+	view.Hunks = len(patchHunk.FindAllStringIndex(view.Text, -1))
 	var err error
 	if g.diff == nil {
 		g.diff, err = quickjs.New(false)

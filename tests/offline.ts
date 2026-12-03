@@ -9,16 +9,23 @@ const chrome = process.env.SHOWME_CHROME || Bun.which("google-chrome") || Bun.wh
 assert.ok(chrome, "Set SHOWME_CHROME to a Chromium executable");
 const cwd = temp();
 let browser: ReturnType<typeof Bun.spawn> | undefined;
+let viewer: ReturnType<typeof Bun.spawn> | undefined;
 let socket: WebSocket | undefined;
 try {
   fixture(cwd);
   writeFileSync(join(cwd, ".showme", "checks.json"), JSON.stringify(checksFixture));
   const wideDiagram = "flowchart LR\n " + Array.from({ length: 10 }, (_, i) => `N${i}[Pipeline step ${i + 1}]`).join(" --> ");
+  const bars = { type: "data", intent: "compare", columns: [{ label: "Group", type: "text" }, { label: "Items", type: "number" }] };
+  const trend = { type: "data", intent: "trend", columns: [{ label: "Date", type: "date" }, { label: "Time", type: "number", unit: "ms" }] };
   writeFileSync(join(cwd, ".showme", "offline.json"), JSON.stringify({
     ...standard,
     sections: [
       ...standard.sections,
       { type: "diagram-compare", before: { code: wideDiagram }, after: { code: "flowchart TD\n A --> C" } },
+      { ...bars, rows: [["Loss", -2], ["Largest", 4], ["Other", 1]] },
+      { ...bars, rows: [["First", 0], ["Second", null], ["Third", 1]] },
+      { ...trend, rows: [["2025-01-03", null], ["2025-01-10", 5], ["2025-01-01", 1], ["2025-01-02", 3]] },
+      { ...trend, rows: [["2025-02-29", 1], ["2025-03-01", 2], ["2025-03-02", 3]] },
     ],
   }));
   const output = checked(cwd, [cli, "render", ".showme/offline.json", "--portable"]);
@@ -104,19 +111,42 @@ try {
     };
     expect(!navigator.onLine, "browser should be offline");
     expect(!find("[data-theme-picker]").closest("label")!.hidden, "CSP permits the report script");
+    expect(document.querySelectorAll(".research-chart").length === 2, "charts only enhance data with a usable shape");
+    expect(find(".research-bars li").firstElementChild!.textContent === "Largest", "bars rank values");
+    const firstBar = find(".research-bars li:first-child .research-bar-track > span");
+    const lastBar = find(".research-bars li:last-child .research-bar-track > span");
+    expect(parseFloat(firstBar.style.left) > 0 && lastBar.style.left === "0%", "positive and negative bars share zero");
+    const values = find('[data-data-intent="compare"] details') as HTMLDetailsElement;
+    expect(!values.open, "exact values start collapsed for a chart");
+    (values.querySelector("summary") as HTMLElement).click();
+    expect(values.open && values.querySelector("tbody tr th")!.textContent === "Loss", "exact values preserve the manifest order");
+    expect(find(".research-data > .table-scroll [data-unavailable]").textContent === "Unavailable", "table fallback preserves missing values");
+    const trendPath = find(".research-trend-plot path").getAttribute("d")!;
+    expect(trendPath.match(/M/g)?.length === 2, "line chart breaks at missing data");
+    const dates = Array.from(document.querySelectorAll(".research-trend-plot circle"), (dot) => Number(dot.getAttribute("cx")));
+    expect(dates[2] - dates[1] > 4 * (dates[1] - dates[0]), "line chart uses real time spacing");
     expect((find(".media-compare img") as HTMLImageElement).naturalWidth > 0, "portable image decodes");
+    expect(!document.querySelector("a[data-source]"), "portable report omits local source links");
+    expect(find(".criteria-evidence a[href*='-check-']").textContent === "Verification result", "portable check evidence");
+    expect(find(".criteria-evidence a[href*='-hunk-']").textContent === "First hunk", "portable diff evidence");
+    expect(find(".criteria-evidence").closest("tbody")!.textContent!.includes("Gap"), "unavailable evidence is a gap");
+    const hunk = find(".criteria-evidence a[href*='-hunk-']") as HTMLAnchorElement;
+    const changedFile = document.getElementById(hunk.hash.slice(1).split("-hunk-")[0]) as HTMLDetailsElement;
+    const folder = changedFile.closest(".tree-folder")!.firstElementChild as HTMLDetailsElement;
+    folder.open = false;
+    set("[data-diff-filter]", "no matching file", "input");
+    const hashChanged = new Promise((done) => addEventListener("hashchange", done, { once: true }));
+    hunk.click();
+    await hashChanged;
+    expect(changedFile.open && folder.open && !changedFile.closest("[hidden]"), "hunk reveals the collapsed, filtered changed file");
+    expect(document.querySelectorAll(".layout > aside").length === 1, "Contents is the only sidebar");
     const mainWidth = () => find("#report").clientWidth;
     const contents = find(".sections > details") as HTMLDetailsElement;
-    const context = find(".context > details") as HTMLDetailsElement;
     const expandedWidth = mainWidth();
     find(".sections summary").click();
-    const withContentsCollapsed = mainWidth();
-    expect(!contents.open && withContentsCollapsed > expandedWidth, "collapsing Contents frees space");
-    find(".context summary").click();
-    expect(!context.open && mainWidth() > withContentsCollapsed, "collapsing Report details independently frees space");
+    expect(!contents.open && mainWidth() > expandedWidth, "collapsing Contents frees space");
     find(".sections summary").click();
-    find(".context summary").click();
-    expect(contents.open && context.open && mainWidth() === expandedWidth, "both panels reopen");
+    expect(contents.open && mainWidth() === expandedWidth, "Contents reopens");
 
     const canvas = find(".diagram-canvas");
     const svg = canvas.querySelector("svg")!;
@@ -164,18 +194,65 @@ try {
   assert.equal(evaluated.result.value, "OK", JSON.stringify(evaluated.exceptionDetails));
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
   const mobile = await send("Runtime.evaluate", {
-    expression: `[...document.querySelectorAll("aside > details")].every((panel) => {
-      panel.open = false;
-      return getComputedStyle(panel.firstElementChild).writingMode === "horizontal-tb";
-    }) && document.documentElement.scrollWidth === document.documentElement.clientWidth`,
+    expression: `(() => {
+      const contents = document.querySelector(".sections > details");
+      contents.open = false;
+      return getComputedStyle(contents.firstElementChild).writingMode === "horizontal-tb"
+        && document.documentElement.scrollWidth === document.documentElement.clientWidth;
+    })()`,
     returnByValue: true,
   });
-  assert.equal(mobile.result.value, true, "collapsed mobile panels stay horizontal without overflow");
+  assert.equal(mobile.result.value, true, "collapsed Contents stays horizontal on mobile without overflow");
   assert.ok([...external].every((id) => blocked.has(id)), "CSP blocks every external request");
   console.log("Portable report and controls passed in offline Chromium");
+
+  if (process.platform === "linux") {
+    const launcher = join(cwd, "xdg-open");
+    const opened = join(cwd, "opened.txt");
+    writeFileSync(launcher, '#!/bin/sh\nprintf "%s\\n" "$1" >> "$SHOWME_OPENED"\n', { mode: 0o700 });
+    const evidence = join(cwd, "evidence", "example #1's.txt");
+    writeFileSync(evidence, "original evidence");
+    const input = join(cwd, "native.json");
+    writeFileSync(input, JSON.stringify({
+      title: "Native evidence",
+      sections: [{ type: "file-tree", path: "evidence" }],
+    }));
+    const report = checked(cwd, [cli, "render", input, "--no-open"]);
+    viewer = Bun.spawn([cli, "view", report], {
+      cwd, env: { ...process.env, PATH: cwd + ":" + process.env.PATH, DISPLAY: ":test", SHOWME_OPENED: opened },
+      stdout: "pipe", stderr: "inherit",
+    });
+    const reader = (viewer.stdout as ReadableStream<Uint8Array>).getReader();
+    const address = new TextDecoder().decode((await reader.read()).value).trim();
+    reader.releaseLock();
+    await send("Network.emulateNetworkConditions", {
+      offline: false, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
+    });
+    const nativeLoad = new Promise<void>((done, fail) => {
+      const timeout = setTimeout(() => fail(Error("Native report load timed out")), 10_000);
+      loaded = () => { clearTimeout(timeout); done(); };
+    });
+    await send("Page.navigate", { url: address });
+    await nativeLoad;
+    const position = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const link = document.querySelector('a[data-source][href*="example%20%23"]');
+        link.scrollIntoView();
+        const { x, y, width, height } = link.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      })()`, returnByValue: true,
+    });
+    await send("Input.dispatchMouseEvent", { ...position.result.value, type: "mousePressed", button: "left", clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { ...position.result.value, type: "mouseReleased", button: "left", clickCount: 1 });
+    for (let i = 0; i < 100 && (!existsSync(opened) || !readFileSync(opened, "utf8").includes(evidence)); i++) await Bun.sleep(20);
+    assert.deepEqual(readFileSync(opened, "utf8").trimEnd().split("\n"), [address, evidence]);
+    console.log("Chromium opened the original evidence path through the Linux launcher");
+  }
 } finally {
   socket?.close();
   browser?.kill();
+  viewer?.kill();
   if (browser) await browser.exited;
+  if (viewer) await viewer.exited;
   rmSync(cwd, { force: true, recursive: true });
 }

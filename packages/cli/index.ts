@@ -32,6 +32,7 @@ import type { Report, ResolvedSection } from "../renderer/index.ts";
 const help = `Usage:
   showme version | showme --version
   showme render <report.yaml|report.json> [--open] [--no-open] [--portable]
+  showme view <index.html>
   showme verify --cmd <command> [--name <label>] [--out <checks.json>] [--append] [--no-open]
   showme diff [--base HEAD] [--layout unified|split] [--untracked] [--portable] [--no-open]
   showme image <before> <after> [--portable] [--no-open]
@@ -135,6 +136,8 @@ async function collectReport(data: unknown, input: { path: string; source: strin
             ...section,
             before: await saveMedia(kind, section.before),
             after: await saveMedia(kind, section.after),
+            beforePath: section.before,
+            afterPath: section.after,
             beforeDimensions: beforeDims,
             afterDimensions: afterDims,
           });
@@ -150,11 +153,13 @@ async function collectReport(data: unknown, input: { path: string; source: strin
               format: section.before.format,
               sourceText: resolveDiagramText(section.before),
               note: section.before.note,
+              path: section.before.code ? undefined : section.before.path,
             } : undefined,
             after: section.after ? {
               format: section.after.format,
               sourceText: resolveDiagramText(section.after),
               note: section.after.note,
+              path: section.after.code ? undefined : section.after.path,
             } : undefined,
           });
           break;
@@ -218,6 +223,7 @@ async function collectReport(data: unknown, input: { path: string; source: strin
       summary: manifest.summary,
       template: manifest.template,
       session: manifest.session,
+      sources: manifest.sources,
       sections: resolved,
       metadata: {
         title: manifest.title,
@@ -231,11 +237,11 @@ async function collectReport(data: unknown, input: { path: string; source: strin
       },
     };
     const output = join(directory, "index.html");
-    writeFileSync(output, renderReport(report, directory, false));
+    writeFileSync(output, renderReport(report, directory, false, baseDir));
     const manifestName = input && extname(input.path).toLowerCase() === ".json" ? "manifest.json" : "manifest.yaml";
     writeFileSync(join(directory, manifestName), input?.source ?? JSON.stringify(manifest, null, 2) + "\n");
     writeFileSync(join(directory, "metadata.json"), JSON.stringify(report.metadata, null, 2) + "\n");
-    if (portable) writeFileSync(join(directory, "portable.html"), renderReport(report, directory, true));
+    if (portable) writeFileSync(join(directory, "portable.html"), renderReport(report, directory, true, baseDir));
     await refreshHub(showmeRoot);
     return output;
   } catch (error) {
@@ -290,6 +296,14 @@ export async function main(args: string[]) {
   }
 
   const cwd = process.cwd();
+  if (command === "view") {
+    if (rest.length !== 1) throw new Error("Usage: showme view <index.html>");
+    const binary = resolve(import.meta.dir, "../../dist", process.platform === "win32" ? "showme.exe" : "showme");
+    if (!existsSync(binary)) throw new Error("Native viewing requires the built Show Me executable");
+    const child = Bun.spawn([binary, command, ...rest], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    process.exitCode = await child.exited;
+    return;
+  }
   const commonOpts = {
     "no-open": { type: "boolean" },
     portable: { type: "boolean" },

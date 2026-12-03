@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ["v0.3.0-rc.*", "v0.3.0", "v0.4.0"]
+    tags: ["v0.5.0"]
 
 jobs:
   build:
@@ -19,11 +19,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm the preview was published
-        if: github.ref_name == 'v0.3.0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: test "$(gh release view v0.3.0-rc.1 --json isPrerelease --jq .isPrerelease)" = true
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -35,8 +30,7 @@ jobs:
           sha256sum showme-* > checksums.txt
       - uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ contains(github.ref_name, '-rc.') }}
-          make_latest: ${{ github.ref_name == 'v0.3.0' || github.ref_name == 'v0.4.0' }}
+          make_latest: true
           body: |
             Standalone Show Me archives for Linux, macOS and Windows.
             See [the changelog](https://github.com/Fl4nor/show-me/blob/${{ github.ref_name }}/CHANGELOG.md) for details.

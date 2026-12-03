@@ -2,7 +2,7 @@
     {{template "diagram-tools" .}}
     <figure class="diagram-frame">
       <div class="diagram-canvas" role="region" aria-label="Diagram" tabindex="0"{{if eq $side.Format "mermaid"}} data-mermaid{{end}}>{{$side.SVG}}</div>
-      {{with $side.Note}}<figcaption>{{.}}</figcaption>{{end}}
+      {{$source := call .Source $side.Path}}{{if or $side.Note $source}}<figcaption>{{$side.Note}}{{if and $side.Note $source}} {{end}}{{with $source}}{{template "open-original" (original . "Open original")}}{{end}}</figcaption>{{end}}
     </figure>
     {{if eq $side.Format "mermaid"}}<details class="diagram-source"><summary>Mermaid source</summary><pre><code>{{$side.Source}}</code></pre></details>{{end}}
   </div>{{end}}
@@ -10,7 +10,7 @@
 {{define "diagram-compare"}}{{with .Spec.summary}}<p>{{.}}</p>{{end}}<div class="diagram-wrap" data-diagram-wrap data-diagram-compare>
     {{template "diagram-tools" .}}
     <div class="diagram-pair" data-view="side">{{range .Diagrams}}{{if and .Source .Format}}<figure class="diagram-panel">
-      <figcaption><strong>{{.Label}}</strong>{{with .Note}}<p>{{.}}</p>{{end}}</figcaption>
+      <figcaption><strong>{{.Label}}</strong>{{with call $.Source .Path}} {{template "open-original" (original . "Open original")}}{{end}}{{with .Note}}<p>{{.}}</p>{{end}}</figcaption>
       <div class="diagram-canvas" role="region" aria-label="{{.Label}} diagram" tabindex="0"{{if eq .Format "mermaid"}} data-mermaid{{end}}>{{.SVG}}</div>
       {{if eq .Format "mermaid"}}<details class="diagram-source"><summary>Source</summary><pre><code>{{.Source}}</code></pre></details>{{end}}
     </figure>{{else}}<figure class="diagram-panel"><figcaption><strong>{{.Label}}</strong><p>{{none "Diagram unavailable." .Note}}</p></figcaption></figure>{{end}}{{end}}</div>

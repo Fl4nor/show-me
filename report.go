@@ -54,7 +54,9 @@ type metadata struct {
 
 type report struct {
 	metadata
+	Sources  object
 	Template string
+	Base     string
 	Sections []*section
 }
 
@@ -77,6 +79,7 @@ type mediaSide struct {
 
 type diagramSide struct {
 	Label, Format, Source, Note string
+	Path                        string
 	SVG                         template.HTML
 }
 
@@ -88,6 +91,7 @@ type checkView struct {
 type patchView struct {
 	Text  string
 	Large bool
+	Hunks int
 	Views []template.HTML
 }
 
@@ -133,6 +137,7 @@ func collectReport(data any, input string, source []byte, cwd string, portable b
 	}
 
 	result := report{
+		Sources:  manifest.obj("sources"),
 		Template: manifest.text("template"),
 		metadata: metadata{
 			Title: title, Summary: manifest.text("summary"), CreatedAt: created,
@@ -142,12 +147,12 @@ func collectReport(data any, input string, source []byte, cwd string, portable b
 	store := evidenceStore{directory: stage, portable: portable, assets: &result.Assets}
 	var graphics reportGraphics
 	defer graphics.Close()
-	base := cwd
+	result.Base = cwd
 	if input != "" {
-		base = filepath.Dir(input)
+		result.Base = filepath.Dir(input)
 	}
 	for _, spec := range manifest.list("sections") {
-		section, err := resolveSection(spec.(object), base, cwd, result.Git, &store, &graphics)
+		section, err := resolveSection(spec.(object), result.Base, cwd, result.Git, &store, &graphics)
 		if err != nil {
 			return "", err
 		}
@@ -300,7 +305,8 @@ func resolveSection(spec object, base, cwd string, git *gitInfo, store *evidence
 			side := diagramSide{Label: labels[i], Format: input.text("format"), Note: input.text("note"), Source: input.text("code")}
 			if side.Format != "" && side.Source == "" {
 				ref := input.text("path")
-				file, err := regularFile(resolve(base, ref), "diagram", ref)
+				side.Path = resolve(base, ref)
+				file, err := regularFile(side.Path, "diagram", ref)
 				if err != nil {
 					return nil, err
 				}

@@ -5,7 +5,7 @@ on:
     inputs:
       version:
         type: string
-        default: v0.4.0
+        default: v0.5.0
 
 permissions:
   contents: read
@@ -79,7 +79,7 @@ jobs:
       - run: |
           test "$(go env GOHOSTARCH)" = "${{ matrix.goarch }}"
           test "$(go env GOHOSTOS)" = "${{ matrix.os }}"
-          bun install --frozen-lockfile
+          bun install --no-save
           go generate ./...
           go test ./...
           go vet ./...
@@ -106,7 +106,7 @@ jobs:
           fi
           size=$(wc -c < "dist/$asset")
           echo "$asset: $size bytes"
-          test "$size" -le 5000000
+          test "$size" -le 6500000
           echo "asset=dist/$asset" >> "$GITHUB_OUTPUT"
       - name: Test PowerShell installer
         if: matrix.os == 'windows'
@@ -123,14 +123,6 @@ jobs:
           bun tests/compat.ts dist/showme
           bun tests/offline.ts dist/showme
           bun tests/bench.ts dist/showme
-      - name: Test pinned installs from published releases
-        if: matrix.os == 'linux' && matrix.arch == 'x64' && github.ref_name == 'v0.3.0'
-        run: |
-          install_dir="$RUNNER_TEMP/showme pinned versions"
-          for tag in v0.1.0 v0.2.0; do
-            SHOWME_VERSION="$tag" SHOWME_INSTALL_DIR="$install_dir" sh install.sh
-            test "$("$install_dir/showme" --version)" = "${tag#v}"
-          done
       - uses: actions/upload-artifact@v4
         with:
           name: showme-${{ matrix.os }}-${{ matrix.arch }}

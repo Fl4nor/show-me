@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import reportCss from "./report.css" with { type: "text" };
 import reportJs from "./report.js" with { type: "text" };
+import { renderResearchCitations, renderResearchData } from "./research.ts";
 import diff2htmlCss from "./vendor/diff2html.min.css" with { type: "text" };
 import diff2htmlLicense from "./vendor/diff2html-LICENSE.md" with { type: "text" };
 import plexSerifLicense from "./vendor/ibm-plex-serif-LICENSE.txt" with { type: "text" };
@@ -13,6 +15,8 @@ import logoDarkSvg from "../../assets/logo-dark.svg" with { type: "text" };
 import logoLightSvg from "../../assets/logo-light.svg" with { type: "text" };
 import {
   changedFileTree,
+  diffAnchor,
+  inlinePatch,
   checksList,
   diagramBlock,
   diagramCompareBlock,
@@ -21,18 +25,21 @@ import {
   mediaCompare,
   metricsTable,
   sectionTitles,
+  sourceLink,
   table,
   treeMarkup,
   type ReportStats,
 } from "../components/index.ts";
 import type { DiffFileEntry, HubReportEntry, fileTree, gitContext, gitDiff, worktrees } from "../collectors/index.ts";
-import type { Section, SessionMeta, TestItem } from "../schema/index.ts";
+import type { Manifest, Section, SessionMeta, TestItem } from "../schema/index.ts";
 
 type GitDiff = ReturnType<typeof gitDiff>;
 type MediaSection = Extract<Section, { type: "image-compare" | "video-compare" | "audio-compare" }>;
 type Dim = { width: number; height: number } | null;
 
 export type ResolvedMediaSection = MediaSection & {
+  beforePath?: string;
+  afterPath?: string;
   beforeDimensions?: Dim;
   afterDimensions?: Dim;
 };
@@ -42,8 +49,8 @@ export type ResolvedDiagramSection = Extract<Section, { type: "diagram" }> & {
 };
 
 export type ResolvedDiagramCompareSection = Omit<Extract<Section, { type: "diagram-compare" }>, "before" | "after"> & {
-  before?: { format: "mermaid" | "svg"; sourceText: string; note?: string };
-  after?: { format: "mermaid" | "svg"; sourceText: string; note?: string };
+  before?: { format: "mermaid" | "svg"; sourceText: string; note?: string; path?: string };
+  after?: { format: "mermaid" | "svg"; sourceText: string; note?: string; path?: string };
 };
 
 export type ResolvedTestResultsSection = Extract<Section, { type: "test-results" }> & {
@@ -52,12 +59,14 @@ export type ResolvedTestResultsSection = Extract<Section, { type: "test-results"
 
 export type ResolvedDiffFile = Omit<DiffFileEntry, "patch"> & { asset?: string };
 
+type CriterionSection = Extract<Section, { type: "acceptance-criteria" }>;
 export type ResolvedSection =
+  | CriterionSection
   | ResolvedMediaSection
   | ResolvedDiagramSection
   | ResolvedDiagramCompareSection
   | ResolvedTestResultsSection
-  | Extract<Section, { type: "article" | "metrics" }>
+  | Extract<Section, { type: "article" | "data" | "metrics" }>
   | (Extract<Section, { type: "git-diff" }> & {
     revision: GitDiff["revision"];
     untracked: GitDiff["untracked"];
@@ -71,6 +80,7 @@ export type Report = {
   summary?: string;
   template: "session" | "custom";
   session?: SessionMeta;
+  sources?: Manifest["sources"];
   sections: ResolvedSection[];
   metadata: {
     title: string;
@@ -88,16 +98,18 @@ type Assets = { url: (path: string) => string; read: (path: string) => string };
 
 const sessionOrder: Record<Section["type"], number> = {
   article: 0,
-  "test-results": 1,
-  metrics: 2,
-  "image-compare": 3,
-  "video-compare": 3,
-  "audio-compare": 3,
-  diagram: 4,
-  "diagram-compare": 4,
-  "git-diff": 5,
-  "file-tree": 6,
-  worktrees: 7,
+  "acceptance-criteria": 1,
+  "test-results": 2,
+  metrics: 3,
+  data: 3,
+  "image-compare": 4,
+  "video-compare": 4,
+  "audio-compare": 4,
+  diagram: 5,
+  "diagram-compare": 5,
+  "git-diff": 6,
+  "file-tree": 7,
+  worktrees: 8,
 };
 
 export function computeReportStats(sections: ResolvedSection[], session?: SessionMeta): ReportStats {
@@ -168,14 +180,62 @@ function renderArticle(section: Extract<Section, { type: "article" }>) {
   const bullets = section.bullets?.length
     ? `<ul class="summary-bullets">${section.bullets.map((b) => `<li>${escape(b)}</li>`).join("")}</ul>`
     : "";
+  const steps = section.steps ? `<ol>${section.steps.map((step) => `<li>${escape(step)}</li>`).join("")}</ol>` : "";
   const callouts = (section.callouts ?? []).map((c) => {
     const label = c.kind[0].toUpperCase() + c.kind.slice(1);
     return `<div class="callout callout-${escape(c.kind)}"><strong>${escape(label)}</strong> ${escape(c.text)}</div>`;
   }).join("");
-  return `${paragraphs}${bullets}${callouts}`;
+  return `${paragraphs}${bullets}${steps}${callouts}`;
 }
 
-function renderSection(section: ResolvedSection, id: string, assets: Assets): string {
+type Entry = { id: string; title: string; section: ResolvedSection };
+
+function evidenceTarget(ref: NonNullable<CriterionSection["items"][number]["evidence"]>[number], entries: Entry[], assets: Assets) {
+  const matches = entries.filter(({ title }) => title === ref.section);
+  if (matches.length !== 1) return "";
+  const { id, section } = matches[0];
+  if (ref.check) {
+    if (section.type !== "test-results") return "";
+    const indexes = section.resolvedItems.flatMap((item, index) => item.name === ref.check ? [index + 1] : []);
+    return indexes.length === 1 ? `${id}-check-${indexes[0]}` : "";
+  }
+  if (ref.file) {
+    if (section.type !== "git-diff") return "";
+    const files = section.groups.flatMap((group) => group.files)
+      .concat(section.untracked.map((path) => ({ path } as ResolvedDiffFile)))
+      .filter((file) => file.path === ref.file && (!ref.hunk || (file.asset &&
+        inlinePatch(assets.read(file.asset)).split("\n").filter((line) => /^@@ .* @@/.test(line)).length >= ref.hunk)));
+    if (files.length !== 1) return "";
+    return diffAnchor(id, files[0]) + (ref.hunk ? `-hunk-${ref.hunk}` : "");
+  }
+  return id;
+}
+
+function renderCriteria(section: CriterionSection, entries: Entry[], assets: Assets, source: (path?: string) => string, localFile: (path: string) => boolean) {
+  const rows = section.items.map((row) => {
+    let status = row.status;
+    let available = 0;
+    const evidence = (row.evidence ?? []).map((ref) => {
+      const url = source(ref.path);
+      const target = ref.section && evidenceTarget(ref, entries, assets);
+      const local = ref.path && localFile(ref.path);
+      if (url || target || local) available++;
+      if (url) return `<li>${sourceLink(url, ref.label)}</li>`;
+      if (target) return `<li><a href="#${target}">${escape(ref.label)}</a></li>`;
+      return `<li>${escape(ref.label)} <small>(${local ? "Local file" : "Unavailable"})</small></li>`;
+    });
+    if (status === "met" && !available) status = "gap";
+    else if (status === "met" && available < evidence.length) status = "partial";
+    return `<tr><th scope="row">${escape(row.requirement)}</th><td>${status[0].toUpperCase() + status.slice(1)}${row.note ? `<p>${escape(row.note)}</p>` : ""}</td>
+      <td>${evidence.length ? `<ul class="criteria-evidence">${evidence.join("")}</ul>` : "—"}</td></tr>`;
+  }).join("");
+  return `<div class="table-scroll" tabindex="0"><table>
+    <thead><tr><th scope="col">Requirement</th><th scope="col">Status</th><th scope="col">Evidence</th></tr></thead><tbody>${rows}</tbody>
+  </table></div>`;
+}
+
+function renderSection(section: Exclude<ResolvedSection, CriterionSection>, id: string, assets: Assets, source: (path?: string) => string, base: string, worktree?: string): string {
+
   switch (section.type) {
     case "image-compare":
     case "audio-compare":
@@ -185,6 +245,7 @@ function renderSection(section: ResolvedSection, id: string, assets: Assets): st
         {
           label: "Before",
           src: section.before && assets.url(section.before),
+          sourceUrl: source(section.beforePath),
           note: section.beforeNote,
           capturedAt: section.beforeCapturedAt,
           dimensions: section.beforeDimensions,
@@ -192,6 +253,7 @@ function renderSection(section: ResolvedSection, id: string, assets: Assets): st
         {
           label: "After",
           src: section.after && assets.url(section.after),
+          sourceUrl: source(section.afterPath),
           note: section.afterNote,
           capturedAt: section.afterCapturedAt,
           dimensions: section.afterDimensions,
@@ -200,14 +262,16 @@ function renderSection(section: ResolvedSection, id: string, assets: Assets): st
     }
     case "article":
       return renderArticle(section);
+    case "data":
+      return renderResearchData(section);
     case "diagram":
-      return diagramBlock(section.kind, section.format, section.sourceText, section.note);
+      return diagramBlock(section.kind, section.format, section.sourceText, section.note, source(section.code ? undefined : section.path));
     case "diagram-compare":
       return diagramCompareBlock(
         section.kind,
         [
-          { label: "Before", format: section.before?.format, sourceText: section.before?.sourceText, note: section.before?.note },
-          { label: "After", format: section.after?.format, sourceText: section.after?.sourceText, note: section.after?.note },
+          { label: "Before", format: section.before?.format, sourceText: section.before?.sourceText, note: section.before?.note, sourceUrl: source(section.before?.path) },
+          { label: "After", format: section.after?.format, sourceText: section.after?.sourceText, note: section.after?.note, sourceUrl: source(section.after?.path) },
         ],
         section.summary,
       );
@@ -220,23 +284,25 @@ function renderSection(section: ResolvedSection, id: string, assets: Assets): st
           assetUrl: file.asset ? assets.url(file.asset) : "",
         })),
       }));
-      return changedFileTree(id, resolvedGroups, section.untracked, section.layout, section.annotations);
+      return changedFileTree(id, resolvedGroups, section.untracked, section.layout, section.annotations, (path) => source(worktree && join(worktree, path)));
     }
     case "file-tree":
       return `<p>Directory <code>${escape(section.path)}</code> · Depth ${section.depth}</p>${section.truncated
         ? "<p>Showing the first 4,000 entries.</p>" : ""}${section.nodes.length
         ? `<div data-tree><label class="toolbar" hidden data-enhance>Filter files <input type="search"></label>
-          <p role="status" hidden>No matching paths.</p>${treeMarkup(section.nodes)}</div>` : "<p>No entries.</p>"}`;
+          <p role="status" hidden>No matching paths.</p>${treeMarkup(section.nodes, resolve(base, section.path), source)}</div>` : "<p>No entries.</p>"}`;
     case "worktrees":
       return table(["Worktree", "Branch", "Commit", "Changes", "State"], section.items.map((item) =>
         [item.path, item.branch, item.commit?.slice(0, 12) ?? "—", item.changes ?? "—", item.state ?? "—"]));
     case "metrics":
       return metricsTable(section.items);
     case "test-results":
-      return checksList(section.resolvedItems.map((item) => ({
+      const artifact = sourceLink(source(section.checksFile), "Open checks file");
+      return (artifact ? `<p>${artifact}</p>` : "") + checksList(section.resolvedItems.map((item) => ({
         ...item,
         logUrl: item.logAsset ? assets.url(item.logAsset) : undefined,
-      })));
+        sourceUrl: source(item.logFile),
+      })), id);
   }
 }
 
@@ -256,7 +322,7 @@ function documentShell(title: string, body: string, homeHref = "#report") {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' data: file:; font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; img-src 'self' data: file:; media-src 'self' data: file:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>${escape(title)} · Show Me</title>
 <!-- Bundled asset notices
 ${notices}
@@ -274,7 +340,23 @@ ${body}
 </html>\n`;
 }
 
-export function renderReport(report: Report, directory: string, portable: boolean) {
+export function renderReport(report: Report, directory: string, portable: boolean, base: string) {
+  const files: Record<string, string> = {};
+  const localFile = (path: string) => {
+    try {
+      return statSync(resolve(base, path)).isFile();
+    } catch {
+      return false;
+    }
+  };
+  const source = (path?: string) => {
+    if (portable || !path || !localFile(path)) return "";
+    const absolute = resolve(base, path);
+    const url = pathToFileURL(absolute).href.replace(/[()']/g, (char) => "%" + char.charCodeAt(0).toString(16));
+    files[url] = absolute;
+    return url;
+  };
+
   const byPath = new Map(report.metadata.assets.map((asset) => [asset.path, asset]));
   const assets: Assets = {
     url: (path: string) => portable ? toData(`${directory}/${path}`, byPath.get(path)!.mime) : path,
@@ -287,27 +369,27 @@ export function renderReport(report: Report, directory: string, portable: boolea
 
   const entries = ordered.map((section, index) => ({
     id: `section-${index + 1}`,
-    title: escape(section.title ?? sectionTitles[section.type]),
+    title: section.title ?? sectionTitles[section.type],
     section,
   }));
   const stats = computeReportStats(ordered, report.session);
-  const { git, createdAt, rendererVersion } = report.metadata;
   const checkTotal = stats.checksPassed + stats.checksFailed + stats.checksSkipped;
-  const status = checkTotal
-    ? `${stats.checksPassed} passed · ${stats.checksFailed} failed · ${stats.checksSkipped} skipped`
-    : "";
-  const facts = [
-    ["Generated", createdAt], ["Renderer", rendererVersion],
-    ["Branch", git?.branch], ["Commit", git?.commit], ["Worktree", git?.worktree], ["Verification", status],
-  ].filter((fact) => fact[1]).map(([name, value]) => `<dt>${escape(name!)}</dt><dd>${escape(value!)}</dd>`).join("");
-  const links = entries.map((entry) => `<li><a href="#${entry.id}">${entry.title}</a></li>`).join("");
+  const links = entries.map((entry) => `<li><a href="#${entry.id}">${escape(entry.title)}</a></li>`).join("");
   const changed = entries.flatMap(({ id, section }) => section.type === "git-diff"
     ? section.groups.flatMap(({ files }) => files
       .filter((file) => file.asset)
       .map(({ path, asset }) => `<li><a href="#${id}-${asset!.split("/")[1]}">${escape(path)}</a></li>`))
     : []);
-  const htmlBody = entries.map(({ id, title, section }) =>
-    `<section id="${id}"><h2>${title}</h2>${renderSection(section, id, assets)}</section>`).join("\n");
+  const htmlBody = entries.map(({ id, title, section }) => {
+    const content = section.type === "acceptance-criteria"
+      ? renderCriteria(section, entries, assets, source, localFile)
+      : renderSection(section, id, assets, source, base, report.metadata.git?.worktree);
+    const citations = "sourceRefs" in section
+      ? renderResearchCitations(section.sourceRefs, report.sources, source, report.metadata.git?.worktree)
+      : "";
+    return `<section id="${id}"><h2>${escape(title)}</h2>${content}${citations}</section>`;
+  }).join("\n");
+  if (Object.keys(files).length) writeFileSync(join(directory, "sources.json"), JSON.stringify(files), { mode: 0o600 });
 
   const verdictHtml = report.template === "session" || report.session || checkTotal > 0 || stats.filesChanged > 0
     ? executiveHeader(report.session, stats)
@@ -326,9 +408,6 @@ export function renderReport(report: Report, directory: string, portable: boolea
     ${verdictHtml}
     <article>${htmlBody}</article>
   </main>
-  <aside class="context"><details open data-preference="context"><summary>Report details</summary>
-    <dl>${facts}</dl>${portable ? "" : '<a href="metadata.json">View provenance</a>'}
-  </details></aside>
 </div>`;
 
   return documentShell(report.title, body);

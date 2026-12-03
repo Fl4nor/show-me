@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -29,11 +30,12 @@ type schema struct {
 	Required             []string
 	Properties           map[string]*schema
 	Items                *schema
-	OneOf                []*schema
+	OneOf, AnyOf         []*schema
 	PropertyNames        *schema
 	AdditionalProperties *schema
 	Minimum, Maximum     *float64
-	MinItems, MinLength  int
+	MinItems, MaxItems   int
+	MinLength            int
 	Pattern              string
 }
 
@@ -41,11 +43,25 @@ func (s *schema) UnmarshalJSON(data []byte) error {
 	type plain schema
 	var raw struct {
 		*plain
+		Type       json.RawMessage `json:"type"`
 		Additional json.RawMessage `json:"additionalProperties"`
 	}
 	raw.plain = (*plain)(s)
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
+	}
+	if len(raw.Type) > 0 {
+		if raw.Type[0] == '[' {
+			var types []string
+			if err := json.Unmarshal(raw.Type, &types); err != nil {
+				return err
+			}
+			for _, kind := range types {
+				s.AnyOf = append(s.AnyOf, &schema{Type: kind})
+			}
+		} else if err := json.Unmarshal(raw.Type, &s.Type); err != nil {
+			return err
+		}
 	}
 	if len(raw.Additional) > 0 && raw.Additional[0] == '{' {
 		return json.Unmarshal(raw.Additional, &s.AdditionalProperties)
@@ -75,6 +91,14 @@ func (s *schema) validate(value any, path string) (any, error) {
 			}
 		}
 		return fail("Unknown section type")
+	}
+	if len(s.AnyOf) > 0 {
+		for _, option := range s.AnyOf {
+			if checked, err := option.validate(value, path); err == nil {
+				return checked, nil
+			}
+		}
+		return fail("Unexpected value type")
 	}
 	switch s.Type {
 	case "object":
@@ -118,6 +142,9 @@ func (s *schema) validate(value any, path string) (any, error) {
 		if !ok || len(input) < s.MinItems {
 			return fail(fmt.Sprintf("Expected an array with at least %d items", s.MinItems))
 		}
+		if s.MaxItems > 0 && len(input) > s.MaxItems {
+			return fail(fmt.Sprintf("Expected at most %d items", s.MaxItems))
+		}
 		result := make([]any, len(input))
 		for i, child := range input {
 			checked, err := s.Items.validate(child, fmt.Sprintf("%s.%d", path, i))
@@ -154,6 +181,10 @@ func (s *schema) validate(value any, path string) (any, error) {
 	case "boolean":
 		if _, ok := value.(bool); !ok {
 			return fail("Expected a boolean")
+		}
+	case "null":
+		if value != nil {
+			return fail("Expected null")
 		}
 	case "number", "integer":
 		var number float64
@@ -205,20 +236,91 @@ func (o object) boolean(key string) bool {
 	return value
 }
 
+var webSource = regexp.MustCompile(`(?i)^https?://[^\s/\\?#]+(?:[/?#][^\s\\]*)?$`)
+
+func validateResearchSource(source object, prefix string) error {
+	href, path := source.text("url"), source.text("path")
+	if href != "" {
+		u, err := url.Parse(href)
+		if err != nil || !webSource.MatchString(href) || u.Hostname() == "" || u.User != nil {
+			return fmt.Errorf("%s.url: expected an HTTP(S) URL", prefix)
+		}
+	}
+	lines := source.list("lines")
+	if path == "" && (href == "" || len(lines) > 0 || source.text("revision") != "") {
+		return fmt.Errorf("%s: supply a URL or a repository path, and use lines and revision with a path", prefix)
+	}
+	if path != "" {
+		for _, part := range strings.Split(path, "/") {
+			if part == "" || part == "." || part == ".." || strings.ContainsAny(part, `\:`) {
+				return fmt.Errorf("%s.path: expected a repository-relative path", prefix)
+			}
+		}
+	}
+	if len(lines) == 2 && lines[1].(float64) < lines[0].(float64) {
+		return fmt.Errorf("%s.lines: expected a line range in ascending order", prefix)
+	}
+	return nil
+}
+
+func validateDataSection(section object, path string) error {
+	columns := section.list("columns")
+	for i, raw := range section.list("rows") {
+		row := raw.([]any)
+		if len(row) != len(columns) {
+			return fmt.Errorf("%s.rows.%d: expected one value per column", path, i)
+		}
+		for j, cell := range row {
+			kind := columns[j].(object).text("type")
+			_, number := cell.(float64)
+			if cell != nil && number != (kind == "number") {
+				return fmt.Errorf("%s.rows.%d.%d: expected %s or null", path, i, j, kind)
+			}
+		}
+	}
+	return nil
+}
+
 func parseManifest(data any) (object, error) {
 	value, err := readSchema().validate(data, "manifest")
 	if err != nil {
 		return nil, err
 	}
 	manifest := value.(object)
+	sources := manifest.obj("sources")
+	for id, source := range sources {
+		if err := validateResearchSource(source.(object), "sources."+id); err != nil {
+			return nil, err
+		}
+	}
 	for index, item := range manifest.list("sections") {
 		section := item.(object)
 		path := fmt.Sprintf("sections.%d", index)
+		for i, ref := range section.list("sourceRefs") {
+			if sources.obj(ref.(string)) == nil {
+				return nil, fmt.Errorf("%s.sourceRefs.%d: unknown source %s", path, i, ref)
+			}
+		}
 		message := ""
 		switch section.text("type") {
 		case "article":
-			if len(section.list("paragraphs"))+len(section.list("bullets"))+len(section.list("callouts")) == 0 {
-				message = "supply paragraphs, bullets, or callouts"
+			if len(section.list("paragraphs"))+len(section.list("bullets"))+len(section.list("steps"))+len(section.list("callouts")) == 0 {
+				message = "supply paragraphs, bullets, steps, or callouts"
+			}
+		case "data":
+			if err := validateDataSection(section, path); err != nil {
+				return nil, err
+			}
+		case "acceptance-criteria":
+			for row, raw := range section.list("items") {
+				for i, rawLink := range raw.(object).list("evidence") {
+					link := rawLink.(object)
+					hasPath, hasSection := link.text("path") != "", link.text("section") != ""
+					check, file := link.text("check") != "", link.text("file") != ""
+					if hasPath == hasSection || hasPath && (check || file) || check && file || link.number("hunk") > 0 && !file {
+						return nil, fmt.Errorf("%s.items.%d.evidence.%d: use path or section, with a check or file selector and an optional hunk for file", path, row, i)
+					}
+				}
 			}
 		case "image-compare", "video-compare", "audio-compare":
 			if section["before"] == nil && section["after"] == nil {

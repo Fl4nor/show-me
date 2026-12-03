@@ -1,4 +1,4 @@
-Explain the outcome with paragraphs, scannable bullets, and impact/risk/gap callouts.
+Explain findings with paragraphs, bullets, ordered steps, and callouts. Use sourceRefs to cite manifest sources.
 
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21,6 +21,14 @@ Explain the outcome with paragraphs, scannable bullets, and impact/risk/gap call
       }
     },
     "bullets": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "steps": {
       "minItems": 1,
       "type": "array",
       "items": {
@@ -53,6 +61,14 @@ Explain the outcome with paragraphs, scannable bullets, and impact/risk/gap call
           "text"
         ],
         "additionalProperties": false
+      }
+    },
+    "sourceRefs": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     }
   },

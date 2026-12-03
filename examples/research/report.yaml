@@ -1,0 +1,47 @@
+title: Which Show Me section should I use to explain an investigation?
+summary: Use an article for the finding, a diagram when the relationships matter, and a data section when the reader needs to compare or look up values.
+template: custom
+sources:
+  schema:
+    title: Show Me v0.4.0 section definitions
+    path: packages/schema/index.ts
+    lines: [71, 125]
+    revision: b46a32dee11d48c96dc228d7bf443509ed61dfd2
+    url: https://github.com/Fl4nor/show-me/blob/b46a32dee11d48c96dc228d7bf443509ed61dfd2/packages/schema/index.ts#L71-L125
+  charts:
+    title: W3C guidance on complex images
+    url: https://www.w3.org/WAI/tutorials/images/complex/
+  tables:
+    title: W3C guidance on tables
+    url: https://www.w3.org/WAI/tutorials/tables/
+sections:
+  - type: article
+    title: Choose for the reader’s question
+    steps:
+      - Write the answer and cite the evidence supporting it.
+      - Identify whether the reader needs to see a pattern or look up a value.
+      - Add a diagram if explaining the relationships in prose takes longer to follow.
+    sourceRefs: [schema, charts, tables]
+  - type: data
+    title: Visual evidence is the largest group in the v0.4.0 schema
+    summary: Five of the eleven section types render images, video, audio, or diagrams. The groups reflect each section type’s primary use.
+    intent: compare
+    columns:
+      - { label: Group, type: text }
+      - { label: Section types, type: number }
+    rows:
+      - [Visual evidence, 5]
+      - [Repository, 3]
+      - [Checks and metrics, 2]
+      - [Narrative, 1]
+    sourceRefs: [schema]
+  - type: data
+    title: Chart or table?
+    columns:
+      - { label: Reader’s goal, type: text }
+      - { label: Display, type: text }
+      - { label: What the reader gets, type: text }
+    rows:
+      - [See a pattern, Chart, A visual comparison and a short description]
+      - [Look up an exact value, Table, Values aligned under named columns]
+    sourceRefs: [charts, tables]

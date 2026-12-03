@@ -24,6 +24,27 @@ sections:
       - kind: decision
         text: Used a bounded in-process queue first to keep deployment single-binary; interface allows Redis swap later.
 
+  - type: acceptance-criteria
+    items:
+      - requirement: Acknowledge delivery before background retries.
+        status: met
+        evidence:
+          - label: Request flow
+            section: Request & retry sequence
+          - label: Queue backoff tests
+            section: Verification
+            check: Unit & queue backoff tests
+      - requirement: Show retry state in the delivery inspector.
+        status: met
+        evidence:
+          - label: Before and after comparison
+            section: Delivery inspector UI
+          - label: Original after capture
+            path: after.png
+      - requirement: Verify the latency target in staging.
+        status: gap
+        note: Load testing used a local mock receiver.
+
   - type: test-results
     title: Verification
     items:

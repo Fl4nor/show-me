@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Write research reports with ordered findings, cited web and repository sources, and typed data tables. Eligible comparisons and dated series include offline charts.
+- Record acceptance criteria and link them to checks, diffs, and other report evidence.
+- Open local reports with `showme view` to launch original evidence in the system’s default apps.
+- Give report content more room by removing the Report details sidebar. Generation and Git metadata remain in each report’s `metadata.json`.
+
 ## 0.4.0
 
 - Collapse Contents and Report details independently to give the report more room.

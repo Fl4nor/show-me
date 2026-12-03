@@ -18,7 +18,7 @@
     </div>{{end}}
     <div class="media-scroll"><div class="pair" data-mode="side">{{range $i, $side := .Media -}}
       {{$id := printf "%s-note-%d" $.ID $i}}{{$url := index $.URLs .Asset -}}
-      <figure><figcaption id="{{$id}}"><strong>{{.Label}}</strong>{{with .Dimensions}} <small class="dim-badge">{{template "dimensions" .}}</small>{{end}}{{if .Asset}} <a href="{{$url}}" download>Download</a>{{end}}{{if or .Note (not .Asset)}}<p>{{none "Capture unavailable." .Note}}</p>{{end}}{{with .CapturedAt}}<p>Captured <time datetime="{{.}}">{{.}}</time></p>{{end}}</figcaption>
+      <figure><figcaption id="{{$id}}"><strong>{{.Label}}</strong>{{with .Dimensions}} <small class="dim-badge">{{template "dimensions" .}}</small>{{end}}{{if .Asset}} <a href="{{$url}}" download>Download</a>{{with call $.Source (text $.Spec (ifSide $i))}} {{template "open-original" (original . "Open original")}}{{end}}{{end}}{{if or .Note (not .Asset)}}<p>{{none "Capture unavailable." .Note}}</p>{{end}}{{with .CapturedAt}}<p>Captured <time datetime="{{.}}">{{.}}</time></p>{{end}}</figcaption>
         {{- if .Asset -}}
           {{if eq $.MediaKind "image"}}<img src="{{$url}}" alt="{{none (printf "%s capture" .Label) .Note}}">
           {{- else if eq $.MediaKind "video"}}<video controls preload="metadata" src="{{$url}}" aria-describedby="{{$id}}" playsinline></video>

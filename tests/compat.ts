@@ -6,7 +6,7 @@ import { bunCLI, checked, diagrams, exec, fixture, repo, standard, temp } from "
 
 const goCLI = [resolve(process.argv[2] ?? "dist/showme")];
 const cwd = temp();
-const names = ["article", "image-compare", "video-compare", "audio-compare", "diagram", "diagram-compare", "git-diff", "file-tree", "worktrees", "metrics", "test-results"];
+const names = ["article", "data", "acceptance-criteria", "image-compare", "video-compare", "audio-compare", "diagram", "diagram-compare", "git-diff", "file-tree", "worktrees", "metrics", "test-results"];
 
 function json(path: string) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -55,7 +55,7 @@ try {
   }
   for (const args of [
     ["help"], ["--unknown"], ["schema", "unexpected"], ["render"], ["render", "--wat"], ["render", "--open=false"],
-    ["verify"], ["image", "one"], ["video", "one"], ["audio", "one"], ["tree", "--depth", "11"],
+    ["view"], ["verify"], ["image", "one"], ["video", "one"], ["audio", "one"], ["tree", "--depth", "11"],
     ["tree", "--depth"], ["worktrees", "extra"], ["hub", "extra"], ["install-skill", "extra"],
   ]) {
     assert.equal(exec(cwd, [...goCLI, ...args]).exitCode, exec(cwd, [...bunCLI, ...args]).exitCode);
@@ -107,6 +107,23 @@ try {
   assert.match(readFileSync(hub, "utf8"), /16 generated reports/);
   assert.match(readFileSync(hub, "utf8"), /Full report/);
 
+  const research = Bun.YAML.parse(readFileSync(join(repo, "examples/research/report.yaml"), "utf8")) as {
+    sources: Record<string, unknown>;
+    sections: Record<string, unknown>[];
+  };
+  research.sources.working = { title: "Working file", path: "evidence/example.txt", lines: [1], revision: "working-tree" };
+  research.sections[0].sourceRefs = ["working", "schema", "charts"];
+  writeFileSync(join(cwd, ".showme", "research.json"), JSON.stringify(research));
+  const researchArgs = ["render", ".showme/research.json", "--portable"];
+  const researchReport = checked(cwd, [...goCLI, ...researchArgs]);
+  sameReport(checked(cwd, [...bunCLI, ...researchArgs]), researchReport, true);
+  const researchHTML = readFileSync(researchReport, "utf8");
+  assert.match(researchHTML, /<ol><li>Write the answer/);
+  assert.match(researchHTML, /<a href="file:[^"]+example.txt" data-source>Working file<\/a>/);
+  assert.match(researchHTML, /evidence\/example\.txt:1 · working-tree/);
+  assert.doesNotMatch(researchHTML, /<section class="verdict-strip"/);
+  assert.doesNotMatch(readFileSync(join(dirname(researchReport), "portable.html"), "utf8"), /<a[^>]+>Working file<\/a>/);
+
   const verified = checked(cwd, [...goCLI, "verify", "--cmd", "echo visible", "--no-open"]);
   assert.match(readFileSync(verified, "utf8"), /visible/);
 
@@ -117,6 +134,10 @@ try {
     { title: "Invalid null", sections: [{ type: "diagram", code: null }] },
     { title: "Missing side", sections: [{ type: "diagram-compare", before: {} }] },
     { title: "Unknown type", sections: [{ type: ["article"] }] },
+    { title: "Unknown source", sections: [{ type: "article", steps: ["One step"], sourceRefs: ["unknown"] }] },
+    { title: "Unsafe link", sources: { ref: { title: "Ref", url: "javascript:alert(1)" } }, sections: research.sections },
+    { title: "Outside repo", sources: { ref: { title: "Ref", path: "../elsewhere" } }, sections: research.sections },
+    { title: "Wrong data type", sections: [{ type: "data", columns: [{ label: "Size", type: "number" }], rows: [["small"]] }] },
   ];
   for (const data of invalid) {
     writeFileSync(join(cwd, ".showme", "invalid.json"), JSON.stringify(data));

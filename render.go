@@ -74,14 +74,16 @@ func dataURL(mime string, data []byte) string {
 
 var sectionTitles = map[string]string{
 	"article": "Overview", "test-results": "Verification", "metrics": "Measurements",
-	"image-compare": "Image comparison", "video-compare": "Video comparison", "audio-compare": "Audio comparison",
+	"data":                "Data",
+	"acceptance-criteria": "Acceptance criteria",
+	"image-compare":       "Image comparison", "video-compare": "Video comparison", "audio-compare": "Audio comparison",
 	"diagram": "Diagram", "diagram-compare": "Architecture & flow comparison", "git-diff": "Changed files",
 	"file-tree": "File tree", "worktrees": "Worktrees",
 }
 
 var sectionOrder = map[string]int{
-	"article": 0, "test-results": 1, "metrics": 2, "image-compare": 3, "video-compare": 3, "audio-compare": 3,
-	"diagram": 4, "diagram-compare": 4, "git-diff": 5, "file-tree": 6, "worktrees": 7,
+	"article": 0, "acceptance-criteria": 1, "test-results": 2, "metrics": 3, "data": 3, "image-compare": 4, "video-compare": 4, "audio-compare": 4,
+	"diagram": 5, "diagram-compare": 5, "git-diff": 6, "file-tree": 7, "worktrees": 8,
 }
 
 type link struct{ Href, Title string }
@@ -93,13 +95,26 @@ type sectionView struct {
 	URLs                               map[string]template.URL
 	DiffGroups                         []diffGroupView
 	Metrics                            []metricView
+	Source                             func(string) template.URL
+	TreePath                           string
+	Criteria                           []criterion
+	Citations                          []researchCitation
+}
+
+type criterion struct {
+	Requirement, Status, Note string
+	Evidence                  []criterionLink
+}
+
+type criterionLink struct {
+	Label, Target, State string
+	Source               template.URL
 }
 
 type reportView struct {
 	report
 	Entries     []sectionView
 	Changed     []link
-	Facts       [][2]string
 	Portable    bool
 	ShowVerdict bool
 }
@@ -121,7 +136,7 @@ type diffFolder struct {
 type diffEntry struct {
 	diffFile
 	Label, Search, Code, Tone, StatusName, Count, Anchor string
-	URL                                                  template.URL
+	URL, Source                                          template.URL
 	Stub                                                 bool
 }
 
@@ -169,7 +184,7 @@ func assetAnchor(id, asset string) string {
 	return id + "-" + strings.TrimPrefix(asset, "assets/")
 }
 
-func diffTree(files []diffFile, annotations object, id string, urls map[string]template.URL) *diffFolder {
+func diffTree(files []diffFile, annotations object, id string, urls map[string]template.URL, source func(string) template.URL) *diffFolder {
 	root := &diffFolder{}
 	for _, file := range files {
 		note := annotations.obj(file.Path)
@@ -195,20 +210,26 @@ func diffTree(files []diffFile, annotations object, id string, urls map[string]t
 			count = fmt.Sprintf("+%d / -%d", file.Additions, file.Deletions)
 		}
 		code, name, tone := diffStatus(file.Status)
-		anchor := id + "-u-" + strings.ReplaceAll(url.QueryEscape(file.Path), "+", "%20")
-		if file.Asset != "" {
-			anchor = assetAnchor(id, file.Asset)
-		}
+		anchor := diffAnchor(id, file)
 		parts = []string{file.Path, file.From, file.Summary, file.Group, name}
 		search := nonempty(parts...)
 		folder.Files = append(folder.Files, diffEntry{
 			diffFile: file, Label: label, Search: strings.ToLower(strings.Join(search, " ")),
 			Code: code, Tone: tone, StatusName: name, Count: count, Anchor: anchor, URL: urls[file.Asset],
-			Stub: file.Untracked && file.Asset == "",
+			Stub:   file.Untracked && file.Asset == "",
+			Source: source(file.Path),
 		})
 	}
 	sortDiff(root)
 	return root
+}
+
+func diffAnchor(id string, file diffFile) string {
+	if file.Asset != "" {
+		return assetAnchor(id, file.Asset)
+	}
+	hash := sha256.Sum256([]byte(file.Path))
+	return fmt.Sprintf("%s-file-%x", id, hash[:8])
 }
 
 func nonempty(parts ...string) []string {
@@ -308,28 +329,28 @@ func renderReport(r report, dir, filename string, portable bool) error {
 			return sectionOrder[r.Sections[i].Kind] < sectionOrder[r.Sections[j].Kind]
 		})
 	}
+	sources := make(map[string]string)
+	source := func(path string) template.URL {
+		if portable || path == "" {
+			return ""
+		}
+		absolute := resolve(r.Base, path)
+		if info, err := os.Stat(absolute); err != nil || !info.Mode().IsRegular() {
+			return ""
+		}
+		href := fileURL(absolute)
+		sources[href] = absolute
+		return template.URL(href)
+	}
 	view := reportView{report: r, Portable: portable}
 	view.ShowVerdict = r.Template == "session" || r.Session != nil || r.Stats.CheckTotal() > 0 || r.Stats.FilesChanged > 0
-	view.Facts = append(view.Facts, [2]string{"Generated", r.CreatedAt}, [2]string{"Renderer", r.RendererVersion})
-	if r.Git != nil {
-		if r.Git.Branch != nil {
-			view.Facts = append(view.Facts, [2]string{"Branch", *r.Git.Branch})
-		}
-		if r.Git.Commit != nil {
-			view.Facts = append(view.Facts, [2]string{"Commit", *r.Git.Commit})
-		}
-		view.Facts = append(view.Facts, [2]string{"Worktree", r.Git.Worktree})
-	}
-	if r.Stats.CheckTotal() > 0 {
-		view.Facts = append(view.Facts, [2]string{"Verification",
-			fmt.Sprintf("%d passed · %d failed · %d skipped", r.Stats.ChecksPassed, r.Stats.ChecksFailed, r.Stats.ChecksSkipped)})
-	}
 	for i, section := range r.Sections {
 		id, title := fmt.Sprintf("section-%d", i+1), section.Spec.text("title")
 		if title == "" {
 			title = sectionTitles[section.Kind]
 		}
-		s := sectionView{section: section, ID: id, Title: title, URLs: urls}
+		s := sectionView{section: section, ID: id, Title: title, URLs: urls, Source: source}
+		s.Citations = researchCitations(section.Spec.list("sourceRefs"), r.Sources, r.Git, source)
 		switch section.Kind {
 		case "image-compare", "video-compare", "audio-compare":
 			s.MediaKind = strings.TrimSuffix(section.Kind, "-compare")
@@ -340,6 +361,9 @@ func renderReport(r report, dir, filename string, portable bool) error {
 			s.DiagramLabel = map[string]string{"architecture": "Architecture", "sequence": "Sequence", "data-flow": "Data flow", "state": "State", "class": "Class", "er": "Entity relationship"}[section.Spec.text("kind")]
 			s.Paired = len(section.Diagrams) == 2 && section.Diagrams[0].Source != "" && section.Diagrams[1].Source != ""
 		case "git-diff":
+			diffSource := func(path string) template.URL {
+				return source(resolve(r.Git.Worktree, path))
+			}
 			var stubs []diffFile
 			for _, name := range section.Diff.Untracked {
 				stubs = append(stubs, diffFile{Path: name, Status: "?", Untracked: true})
@@ -354,19 +378,27 @@ func renderReport(r report, dir, filename string, portable bool) error {
 				if len(section.Diff.Groups) == 1 {
 					files = append(files, stubs...)
 				}
-				s.DiffGroups = append(s.DiffGroups, diffGroupView{group.Label, diffTree(files, section.Spec.obj("annotations"), id, urls)})
+				s.DiffGroups = append(s.DiffGroups, diffGroupView{group.Label, diffTree(files, section.Spec.obj("annotations"), id, urls, diffSource)})
 			}
 			if len(section.Diff.Groups) > 1 && len(stubs) > 0 {
 				s.DiffGroups = append(s.DiffGroups, diffGroupView{
-					fmt.Sprintf("Untracked files (%d)", len(stubs)), diffTree(stubs, section.Spec.obj("annotations"), id, urls),
+					fmt.Sprintf("Untracked files (%d)", len(stubs)), diffTree(stubs, section.Spec.obj("annotations"), id, urls, diffSource),
 				})
 			}
+		case "file-tree":
+			s.TreePath = resolve(r.Base, section.Spec.text("path"))
 		case "metrics":
 			for _, item := range s.Spec.list("items") {
 				s.Metrics = append(s.Metrics, metricRow(item.(object)))
 			}
 		}
 		view.Entries = append(view.Entries, s)
+	}
+	for i := range view.Entries {
+		entry := &view.Entries[i]
+		if entry.Kind == "acceptance-criteria" {
+			entry.Criteria = criteria(entry.Spec, view.Entries, source, r.Base, portable)
+		}
 	}
 
 	body, err := renderTemplate("report", view)
@@ -376,6 +408,15 @@ func renderReport(r report, dir, filename string, portable bool) error {
 	html, err := documentHTML(r.Title, "#report", body)
 	if err != nil {
 		return err
+	}
+	if !portable && len(sources) > 0 {
+		content, err := marshal(sources)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "sources.json"), content, 0600); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(filepath.Join(dir, filename), html, 0644)
 }
@@ -389,15 +430,22 @@ var reportTemplates = sync.OnceValue(func() *template.Template {
 			}
 			return value
 		},
-		"join":    func(sep string, values ...string) string { return strings.Join(nonempty(values...), sep) },
-		"number":  jsNumber,
-		"seconds": func(value float64) string { return oneDecimal(value / 1000) },
-		"present": func(o object, key string) bool { _, ok := o[key]; return ok },
-		"text":    func(o object, key string) string { return o.text(key) },
+		"join":     func(sep string, values ...string) string { return strings.Join(nonempty(values...), sep) },
+		"number":   jsNumber,
+		"dataCell": dataCell,
+		"seconds":  func(value float64) string { return oneDecimal(value / 1000) },
+		"present":  func(o object, key string) bool { _, ok := o[key]; return ok },
+		"text":     func(o object, key string) string { return o.text(key) },
 		"checkTone": func(status string) string {
 			return map[string]string{"passed": "ok", "failed": "fail", "skipped": "warn"}[status]
 		},
 		"mode":     func(i int) string { return []string{"unified", "split"}[i] },
+		"oneBased": func(i int) int { return i + 1 },
+		"ifSide":   func(i int) string { return []string{"before", "after"}[i] },
+		"original": func(path template.URL, label string) sourceView { return sourceView{path, label} },
+		"treeArgs": func(nodes []*treeNode, path string, source func(string) template.URL) treeView {
+			return treeView{nodes, path, source}
+		},
 		"diffArgs": func(folder *diffFolder, layout string) diffTreeView { return diffTreeView{folder, layout} },
 		"patchArgs": func(entry diffEntry, layout string) struct {
 			diffEntry
@@ -418,6 +466,19 @@ var reportTemplates = sync.OnceValue(func() *template.Template {
 		"timeLabel": func(value string) string { return strings.Replace(value[:min(19, len(value))], "T", " ", 1) },
 	}).ParseFS(renderFiles, "templates/*.html"))
 })
+
+type sourceView struct {
+	URL   template.URL
+	Label string
+}
+
+type treeView struct {
+	Nodes  []*treeNode
+	Path   string
+	Source func(string) template.URL
+}
+
+func (t treeView) Child(name string) string { return filepath.Join(t.Path, name) }
 
 type diffTreeView struct {
 	*diffFolder

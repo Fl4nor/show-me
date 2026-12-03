@@ -67,6 +67,19 @@ export const standard = {
     { type: "git-diff", layout: "split", annotations: { "new name.txt": { summary: "Renamed", group: "Core" } } },
     { type: "file-tree", path: "../evidence", depth: 2 },
     { type: "article", paragraphs: ["Paragraph <&>"], bullets: ["Bullet"], callouts: [{ kind: "decision", text: "Record this" }] },
+    {
+      type: "acceptance-criteria", items: [
+        {
+          requirement: "Link verification and captured evidence", status: "met", evidence: [
+            { label: "Verification result", section: "Verification", check: "Read a log" },
+            { label: "First hunk", section: "Changed files", file: "evidence/example.txt", hunk: 1 },
+            { label: "Screenshots", section: "Image comparison" },
+            { label: "Original text file", path: "../evidence/example.txt" },
+          ],
+        },
+        { requirement: "Demonstrate staging coverage", status: "met", evidence: [{ label: "Staging trace", path: "../missing.trace" }] },
+      ],
+    },
     { type: "image-compare", before: "../evidence/before.png", after: "../evidence/after.png", area: "Toolbar" },
     { type: "audio-compare", after: "../evidence/after.wav" },
     { type: "video-compare", before: "../evidence/before.webm", after: "../evidence/after.webm" },

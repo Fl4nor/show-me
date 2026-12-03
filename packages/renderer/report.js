@@ -36,6 +36,112 @@
   }
   for (const control of document.querySelectorAll("[data-enhance]")) control.hidden = false;
 
+  function chartElement(tag, text, className) {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function researchBars(rows) {
+    if (rows.length < 3 || rows.length > 12 || rows.some(({ label, value }) => !label.trim() || value === null) ||
+        new Set(rows.map(({ label }) => label)).size !== rows.length) return;
+    const low = Math.min(0, ...rows.map(({ value }) => value));
+    const high = Math.max(0, ...rows.map(({ value }) => value));
+    const scale = Math.max(Math.abs(low), high);
+    if (!scale) return;
+    const position = (value) => 100 * (value / scale - low / scale) / (high / scale - low / scale);
+    const zero = position(0);
+    const chart = chartElement("ul", "", "research-bars");
+    for (const { label, value } of rows.sort((a, b) => b.value - a.value)) {
+      const end = position(value);
+      const row = chartElement("li");
+      const track = chartElement("span", "", "research-bar-track");
+      track.style.setProperty("--zero", `${zero}%`);
+      const bar = chartElement("span");
+      bar.style.left = `${Math.min(zero, end)}%`;
+      bar.style.width = `${Math.abs(end - zero)}%`;
+      track.append(bar);
+      row.append(chartElement("span", label), track, chartElement("span", String(value)));
+      chart.append(row);
+    }
+    return chart;
+  }
+
+  function researchTrend(rows) {
+    const points = rows.map(({ label, value }) => {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(label) ? Date.parse(label + "T00:00:00Z") : NaN;
+      return { label, value, date: Number.isFinite(date) && new Date(date).toISOString().slice(0, 10) === label ? date : NaN };
+    }).sort((a, b) => a.date - b.date);
+    if (points.some(({ date }, i) => !Number.isFinite(date) || date === points[i - 1]?.date)) return;
+    const values = points.filter(({ value }) => value !== null);
+    if (values.length < 3) return;
+    let low = values[0].value;
+    let high = low;
+    for (const { value } of values) {
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+
+    function svg(tag, attributes) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+      return element;
+    }
+    const plot = svg("svg", { viewBox: "0 0 640 200", class: "research-trend-plot" });
+    const first = points[0];
+    const last = points.at(-1);
+    const scale = Math.max(Math.abs(low), Math.abs(high)) || 1;
+    const span = high / scale - low / scale;
+    const y = (value) => span ? 8 + 184 * (high / scale - value / scale) / span : 100;
+    for (const bound of span ? [low, high] : [low]) {
+      plot.append(svg("line", { x1: 8, x2: 632, y1: y(bound), y2: y(bound), class: "research-trend-grid" }));
+    }
+    const dots = [];
+    const path = [];
+    let connected = false;
+    for (const { date, value } of points) {
+      if (value === null) {
+        connected = false;
+        continue;
+      }
+      const x = 8 + 624 * (date - first.date) / (last.date - first.date);
+      path.push(`${connected ? "L" : "M"}${x},${y(value)}`);
+      dots.push(svg("circle", { cx: x, cy: y(value), r: 3 }));
+      connected = true;
+    }
+    plot.append(svg("path", { d: path.join(" ") }));
+    for (const dot of dots) plot.append(dot);
+
+    const chart = chartElement("div", "", "research-trend");
+    const bounds = chartElement("div", "", "research-trend-bounds");
+    if (span) bounds.append(chartElement("span", String(high)));
+    bounds.append(chartElement("span", String(low)));
+    const dates = chartElement("div", "", "research-trend-dates");
+    dates.append(chartElement("span", first.label), chartElement("span", last.label));
+    chart.append(bounds, plot, dates);
+    return chart;
+  }
+
+  for (const data of document.querySelectorAll('[data-data-intent="compare"], [data-data-intent="trend"]')) {
+    const compare = data.dataset.dataIntent === "compare";
+    const table = data.querySelector("table");
+    const headers = table.tHead.rows[0].cells;
+    if (headers.length !== 2 || headers[0].dataset.type !== (compare ? "text" : "date") || headers[1].dataset.type !== "number") continue;
+    const rows = Array.from(table.tBodies[0].rows, ({ cells: [label, value] }) => ({
+      label: label.hasAttribute("data-unavailable") ? "" : label.textContent,
+      value: value.hasAttribute("data-unavailable") ? null : Number(value.textContent),
+    }));
+    const chart = compare ? researchBars(rows) : researchTrend(rows);
+    if (!chart) continue;
+    const figure = chartElement("figure", "", "research-chart");
+    figure.setAttribute("aria-hidden", "true");
+    figure.append(chartElement("figcaption", headers[1].textContent), chart);
+    const details = chartElement("details");
+    details.append(chartElement("summary", "Exact values"), table.parentElement);
+    data.append(figure, details);
+  }
+
   function formatTime(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
     const mins = Math.floor(seconds / 60);
@@ -330,10 +436,50 @@
     hubVerdict?.addEventListener("change", filterHub);
   }
 
-  function openChangedFile() {
-    const target = document.getElementById(location.hash.slice(1));
-    if (target?.classList.contains("changed-file")) target.open = true;
+  if (document.body.hasAttribute("data-native-viewer")) {
+    document.addEventListener("click", async (event) => {
+      const link = event.target.closest("a[data-source]");
+      if (!link || !event.isTrusted) return;
+      event.preventDefault();
+      try {
+        const response = await fetch("open", { method: "POST", body: link.getAttribute("href") });
+        if (!response.ok) alert(await response.text());
+      } catch {
+        alert("The local report viewer is unavailable.");
+      }
+    });
   }
-  addEventListener("hashchange", openChangedFile);
-  openChangedFile();
+
+  function openEvidence() {
+    const [anchor, hunk] = location.hash.slice(1).split("-hunk-");
+    const target = document.getElementById(anchor);
+    if (!target) return;
+    const diffSection = target.closest("[data-diff-section]");
+    if (diffSection) {
+      if (target.closest("[data-diff-entry][hidden]")) {
+        const status = diffSection.querySelector("[data-diff-status-filter]");
+        const search = diffSection.querySelector("[data-diff-filter]");
+        status.value = "";
+        search.value = "";
+        search.dispatchEvent(new Event("input"));
+      }
+      if (target.classList.contains("changed-file")) target.open = true;
+      for (let parent = target.parentElement; parent !== diffSection; parent = parent.parentElement) {
+        if (parent.tagName === "DETAILS") parent.open = true;
+      }
+      const view = target.querySelector("[data-diff-view]:not([hidden]) tbody");
+      const headers = view?.querySelectorAll('td[class="d2h-info"]');
+      (headers?.[Number(hunk) - 1] ?? target).scrollIntoView();
+    }
+    if (target.parentElement?.classList.contains("checks")) {
+      const details = target.querySelector("details");
+      if (details) details.open = true;
+    }
+  }
+  document.addEventListener("click", (event) => {
+    const fragment = event.target.closest('a[href^="#"]');
+    if (fragment && fragment.hash === location.hash) openEvidence();
+  });
+  addEventListener("hashchange", openEvidence);
+  openEvidence();
 })();

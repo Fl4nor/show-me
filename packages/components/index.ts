@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { renderDiff } from "../renderer/diff.ts";
 import { renderMermaid } from "../renderer/mermaid.ts";
 import type { DiffFileEntry, TreeNode } from "../collectors/index.ts";
@@ -8,6 +10,8 @@ export const escape = (value: string | number) => String(value).replace(/[&<>"']
 
 export const sectionTitles = {
   article: "Overview",
+  data: "Data",
+  "acceptance-criteria": "Acceptance criteria",
   "test-results": "Verification",
   metrics: "Measurements",
   "image-compare": "Image comparison",
@@ -29,9 +33,14 @@ const diagramLabels: Record<string, string> = {
   er: "Entity relationship",
 };
 
+export function sourceLink(url: string | undefined, label = "Open original") {
+  return url ? `<a href="${escape(url)}" data-source>${escape(label)}</a>` : "";
+}
+
 export type MediaSide = {
   label: string;
   src?: string;
+  sourceUrl?: string;
   note?: string;
   capturedAt?: string;
   dimensions?: { width: number; height: number } | null;
@@ -117,11 +126,11 @@ export function mediaCompare(
   const dimMismatch = kind === "image" && before?.dimensions && after?.dimensions
     && (before.dimensions.width !== after.dimensions.width || before.dimensions.height !== after.dimensions.height);
 
-  const panels = sides.map(({ label, src, note, capturedAt, dimensions }, index) => {
+  const panels = sides.map(({ label, src, sourceUrl, note, capturedAt, dimensions }, index) => {
     const noteId = `${id}-note-${index}`;
     const dimBadge = dimensions ? ` <small class="dim-badge">${dimensions.width}×${dimensions.height}</small>` : "";
     const caption = `<figcaption id="${noteId}"><strong>${label}</strong>${dimBadge}${src
-      ? ` <a href="${escape(src)}" download>Download</a>` : ""}${note || !src
+      ? ` <a href="${escape(src)}" download>Download</a>` : ""}${sourceUrl ? " " + sourceLink(sourceUrl) : ""}${note || !src
       ? `<p>${escape(note ?? "Capture unavailable.")}</p>` : ""}${capturedAt
       ? `<p>Captured <time datetime="${escape(capturedAt)}">${escape(capturedAt)}</time></p>` : ""}</figcaption>`;
     if (!src) return `<figure>${caption}</figure>`;
@@ -193,6 +202,7 @@ export function diagramBlock(
   format: "mermaid" | "svg",
   sourceText: string,
   note?: string,
+  sourceUrl?: string,
 ) {
   const svg = renderDiagramGraphic(format, sourceText);
   const kindLabel = diagramLabels[kind] ?? kind;
@@ -205,7 +215,7 @@ export function diagramBlock(
     </div>
     <figure class="diagram-frame">
       <div class="diagram-canvas" role="region" aria-label="Diagram" tabindex="0"${format === "mermaid" ? " data-mermaid" : ""}>${svg}</div>
-      ${note ? `<figcaption>${escape(note)}</figcaption>` : ""}
+      ${note || sourceUrl ? `<figcaption>${[note && escape(note), sourceLink(sourceUrl)].filter(Boolean).join(" ")}</figcaption>` : ""}
     </figure>
     ${format === "mermaid" ? `<details class="diagram-source"><summary>Mermaid source</summary><pre><code>${escape(sourceText)}</code></pre></details>` : ""}
   </div>`;
@@ -213,18 +223,18 @@ export function diagramBlock(
 
 export function diagramCompareBlock(
   kind: string,
-  sides: { label: string; format?: "mermaid" | "svg"; sourceText?: string; note?: string }[],
+  sides: { label: string; format?: "mermaid" | "svg"; sourceText?: string; note?: string; sourceUrl?: string }[],
   summary?: string,
 ) {
   const kindLabel = diagramLabels[kind] ?? kind;
   const paired = sides.every((side) => side.sourceText);
-  const panels = sides.map(({ label, format, sourceText, note }) => {
+  const panels = sides.map(({ label, format, sourceText, note, sourceUrl }) => {
     if (!sourceText || !format) {
       return `<figure class="diagram-panel"><figcaption><strong>${label}</strong><p>${escape(note ?? "Diagram unavailable.")}</p></figcaption></figure>`;
     }
     const svg = renderDiagramGraphic(format, sourceText);
     return `<figure class="diagram-panel">
-      <figcaption><strong>${label}</strong>${note ? `<p>${escape(note)}</p>` : ""}</figcaption>
+      <figcaption><strong>${label}</strong>${sourceUrl ? " " + sourceLink(sourceUrl) : ""}${note ? `<p>${escape(note)}</p>` : ""}</figcaption>
       <div class="diagram-canvas" role="region" aria-label="${label} diagram" tabindex="0"${format === "mermaid" ? " data-mermaid" : ""}>${svg}</div>
       ${format === "mermaid" ? `<details class="diagram-source"><summary>Source</summary><pre><code>${escape(sourceText)}</code></pre></details>` : ""}
     </figure>`;
@@ -247,19 +257,19 @@ export function diagramCompareBlock(
 const MAX_INLINE_PATCH_CHARS = 160_000;
 const PREVIEW_PATCH_LINES = 250;
 
+export function inlinePatch(patch: string) {
+  return patch.length > MAX_INLINE_PATCH_CHARS ? patch.split("\n", PREVIEW_PATCH_LINES).join("\n") : patch;
+}
+
 export function diffPatch(patch: string, assetUrl: string, layout: "split" | "unified", binary = false) {
   if (!patch) {
     return binary
       ? `<p class="muted-note">Binary file changed. <a href="${escape(assetUrl)}" download>Download patch metadata</a></p>`
       : `<p class="muted-note">Empty file change. <a href="${escape(assetUrl)}" download>Download patch</a></p>`;
   }
-  let truncatedNotice = "";
-  let renderable = patch;
-  if (patch.length > MAX_INLINE_PATCH_CHARS) {
-    const lines = patch.split("\n");
-    renderable = lines.slice(0, PREVIEW_PATCH_LINES).join("\n");
-    truncatedNotice = `<div class="callout callout-gap"><strong>Large patch</strong> Showing first ${PREVIEW_PATCH_LINES} lines inline. <a href="${escape(assetUrl)}" download>Download full patch</a></div>`;
-  }
+  const truncatedNotice = patch.length > MAX_INLINE_PATCH_CHARS
+    ? `<div class="callout callout-gap"><strong>Large patch</strong> Showing first ${PREVIEW_PATCH_LINES} lines inline. <a href="${escape(assetUrl)}" download>Download full patch</a></div>` : "";
+  const renderable = inlinePatch(patch);
   const rendered = renderDiff(renderable);
   if (!rendered.length) {
     return `${truncatedNotice}<a href="${escape(assetUrl)}" download>Download patch</a><pre>${escape(renderable)}</pre>`;
@@ -328,12 +338,18 @@ function buildDiffFolderTree(files: AnnotatedDiffFile[]): DiffFolderNode {
   return root;
 }
 
+export function diffAnchor(id: string, file: { path: string; asset?: string }) {
+  return file.asset ? `${id}-${file.asset.split("/")[1]}`
+    : `${id}-file-${createHash("sha256").update(file.path).digest("hex").slice(0, 16)}`;
+}
+
 export function changedFileTree(
   sectionId: string,
   groups: { label: string; files: AnnotatedDiffFile[] }[],
   untrackedNames: string[],
   layout: "split" | "unified",
-  annotations?: Record<string, { summary?: string; group?: string }>,
+  annotations: Record<string, { summary?: string; group?: string }> | undefined,
+  source: (path: string) => string,
 ) {
   const annotate = (file: AnnotatedDiffFile): AnnotatedDiffFile => {
     const note = annotations?.[file.path];
@@ -364,19 +380,20 @@ export function changedFileTree(
         const groupChip = file.group ? `<span class="badge badge-neutral">${escape(file.group)}</span>` : "";
         const searchBlob = [file.path, file.from, file.summary, file.group, badge.name].filter(Boolean).join(" ").toLowerCase();
 
+        const original = sourceLink(source(file.path));
+        const anchorId = diffAnchor(sectionId, file);
         if (file.untracked && !file.patchText) {
           return `<li class="tree-file" data-diff-entry data-status="${escape(badge.code)}" data-search="${escape(searchBlob)}">
-            <div class="untracked-leaf">
+            <div class="untracked-leaf" id="${anchorId}">
               <span class="status-pill status-${badge.tone}" title="${escape(badge.name)}">${escape(badge.code)}</span>
               <code>${escape(displayName)}</code>
               ${groupChip}
-              <small>untracked path only</small>
+              <small>untracked path only</small>${original ? " " + original : ""}
               ${file.summary ? `<p class="file-rationale">${escape(file.summary)}</p>` : ""}
             </div>
           </li>`;
         }
 
-        const anchorId = file.asset ? `${sectionId}-${file.asset.split("/")[1]}` : `${sectionId}-u-${encodeURIComponent(file.path)}`;
         const patchHtml = diffPatch(file.patchText ?? "", file.assetUrl ?? "", layout, file.binary);
         return `<li class="tree-file" data-diff-entry data-status="${escape(badge.code)}" data-search="${escape(searchBlob)}">
           <details class="changed-file" id="${escape(anchorId)}">
@@ -389,6 +406,7 @@ export function changedFileTree(
             </summary>
             <div class="changed-file-body">
               ${file.summary ? `<p class="file-rationale">${escape(file.summary)}</p>` : ""}
+              ${original ? `<p>${original}</p>` : ""}
               ${patchHtml}
             </div>
           </details>
@@ -452,12 +470,14 @@ export function changedFileTree(
   </div>`;
 }
 
-export function treeMarkup(nodes: TreeNode[]): string {
+export function treeMarkup(nodes: TreeNode[], root: string, source: (path: string) => string): string {
   return `<ul class="file-tree">${nodes.map(({ name, kind, children }) => {
     const label = escape(name) + (kind === "directory" ? "/" : kind === "link" ? " ↗" : "");
+    const path = join(root, name);
+    const url = children?.length ? "" : source(path);
     return children?.length
-      ? `<li data-entry="${escape(name)}"><details><summary>${label}</summary>${treeMarkup(children)}</details></li>`
-      : `<li data-entry="${escape(name)}"><span>${label}</span></li>`;
+      ? `<li data-entry="${escape(name)}"><details><summary>${label}</summary>${treeMarkup(children, path, source)}</details></li>`
+      : `<li data-entry="${escape(name)}">${url ? `<a href="${escape(url)}" data-source><span>${label}</span></a>` : `<span>${label}</span>`}</li>`;
   }).join("")}</ul>`;
 }
 
@@ -519,8 +539,8 @@ export function metricsTable(items: {
   </table></div>`;
 }
 
-export function checksList(items: (TestItem & { logUrl?: string })[]) {
-  return `<ul class="checks">${items.map((item) => {
+export function checksList(items: (TestItem & { logUrl?: string; sourceUrl?: string })[], id: string) {
+  return `<ul class="checks">${items.map((item, index) => {
     const tone = item.status === "passed" ? "ok" : item.status === "failed" ? "fail" : "warn";
     const meta = [
       item.source === "collected" ? "collected" : "reported",
@@ -531,11 +551,11 @@ export function checksList(items: (TestItem & { logUrl?: string })[]) {
       item.command ? `<p class="check-cmd"><code>$ ${escape(item.command)}</code></p>` : "",
       item.detail ? `<p>${escape(item.detail)}</p>` : "",
       item.output ? `<pre>${escape(item.output)}</pre>` : "",
-      item.logUrl ? `<p><a href="${escape(item.logUrl)}" download>Download full log</a></p>` : "",
+      item.logUrl ? `<p><a href="${escape(item.logUrl)}" download>Download full log</a>${item.sourceUrl ? " " + sourceLink(item.sourceUrl) : ""}</p>` : "",
     ].filter(Boolean).join("");
     const badge = `<span class="status-pill status-${tone}">${escape(item.status)}</span>`;
 
-    return `<li>${bodyParts
+    return `<li id="${id}-check-${index + 1}">${bodyParts
       ? `<details${item.status === "failed" ? " open" : ""}><summary>${badge} <span>${escape(item.name)}</span> <small>${escape(meta)}</small></summary><div class="check-body">${bodyParts}</div></details>`
       : `<div class="check-line">${badge} <span>${escape(item.name)}</span> <small>${escape(meta)}</small></div>`}</li>`;
   }).join("")}</ul>`;

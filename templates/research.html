@@ -1,0 +1,8 @@
+{{define "research-data"}}{{with .summary}}<p>{{.}}</p>{{end}}<div class="research-data" data-data-intent="{{.intent}}">
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Data table"><table>
+    <thead><tr>{{range .columns}}<th scope="col" data-type="{{.type}}">{{.label}}{{with .unit}} ({{.}}){{end}}</th>{{end}}</tr></thead>
+    <tbody>{{range .rows}}<tr>{{range $i, $cell := .}}{{if eq $i 0}}<th scope="row"{{if eq $cell nil}} data-unavailable{{end}}>{{dataCell $cell}}</th>{{else}}<td{{if eq $cell nil}} data-unavailable{{end}}>{{dataCell $cell}}</td>{{end}}{{end}}</tr>{{end}}</tbody>
+  </table></div>
+</div>{{end}}
+
+{{define "research-citations"}}{{with .}}<div class="research-citations"><p><strong>Sources</strong></p><ul>{{range .}}<li>{{if .URL}}<a href="{{.URL}}"{{if .Local}} data-source{{end}}>{{.Title}}</a>{{else}}{{.Title}}{{end}}{{with .Location}} <code>{{.}}</code>{{end}}</li>{{end}}</ul></div>{{end}}{{end}}

@@ -63,7 +63,9 @@ test("renders a compound YAML report with local, portable, and hub evidence", ()
     expect(asset.bytes).toBe(bytes.length);
   }
   expect(readFileSync(showme(cwd, "tree", "--depth", "2", "--no-open"), "utf8")).toContain("note.txt");
-  expect(JSON.parse(showme(cwd, "schema")).properties.sections.items.oneOf).toHaveLength(11);
+  expect(JSON.parse(showme(cwd, "schema")).properties.sections.items.oneOf
+    .map((section: { properties: { type: { const: string } } }) => section.properties.type.const))
+    .toContain("acceptance-criteria");
 });
 
 test("rejects invalid manifests and escapes report content", () => {

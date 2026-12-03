@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center">Low-cognitive-load offline HTML review reports for AI agent sessions—verification proof, before/after media, Mermaid diagrams, and a changed-file tree.</p>
+<p align="center">Readable HTML reports for agent research and code reviews, with cited findings, charts, diagrams, and verification evidence.</p>
 
 <p align="center">
   <a href="https://go.dev/"><img alt="Go" src="https://img.shields.io/badge/Go-007D9C?style=flat-square&logo=go&logoColor=white" /></a>
@@ -16,9 +16,7 @@
   <a href="https://github.com/sponsors/Fl4nor"><img alt="sponsor" src="https://img.shields.io/github/sponsors/Fl4nor?style=flat-square&label=sponsor" /></a>
 </p>
 
-![Show Me example report](examples/session-review/demo.gif)
-
-Try the [session review example](examples/session-review/report.yaml):
+Try the [session review example](examples/session-review/report.yaml).
 
 ```sh
 showme render examples/session-review/report.yaml --open
@@ -26,7 +24,7 @@ showme render examples/session-review/report.yaml --open
 
 ## Installation
 
-The installers download the latest stable release and verify the archive's SHA-256 checksum. Standalone binaries are available for Linux, macOS, and Windows on x64 and ARM64. Set `SHOWME_VERSION` to a release tag, such as `v0.4.0`, to install a specific version.
+The installers download the latest stable release and verify the archive's SHA-256 checksum. Standalone binaries are available for Linux, macOS, and Windows on x64 and ARM64. Set `SHOWME_VERSION` to a release tag, such as `v0.5.0`, to install a specific version.
 
 ### macOS, Linux, and Windows (Git Bash)
 
@@ -63,6 +61,7 @@ Rerun the installer to update the CLI and refresh existing user-level Show Me sk
 ```sh
 showme verify --cmd "go test ./..." --out .showme/checks.json --append
 showme render report.yaml --open --portable
+showme view .showme/index.html
 showme diff --base HEAD --untracked
 showme image before.png after.png
 showme video before.mp4 after.mp4
@@ -74,8 +73,39 @@ showme hub
 
 - `showme render` uses the canonical `session` layout by default (`template: custom` keeps custom order).
 - `showme help <section-type>` and `showme schema` print manifest fields.
-- Reports render Mermaid offline. Use **Fit width** for wide diagrams, adjust the zoom, or switch to fullscreen. Collapse **Contents** or **Report details** independently to make more room.
-- Output goes to `.showme/reports/` and updates `.showme/index.html`.
+- Reports render Mermaid offline. Use **Fit width** for wide diagrams, adjust the zoom, or switch to fullscreen. Collapse **Contents** to make more room.
+- Output goes to `.showme/reports/` and updates `.showme/index.html`. Each report directory includes its manifest and a `metadata.json` file with generation and Git details.
+- Use `showme view <index.html>` to open a report or the hub with native file opening. Keep the command running while reviewing. **Open original** uses your Windows, macOS, or Linux default app for the source file. Opening the HTML directly gives you browser-managed file links. Portable reports retain bundled previews and in-report evidence links.
+
+### Research reports
+
+Use `template: custom` for an investigation. Set `title` to the question and `summary` to the answer, then add findings in reading order. `article` supports paragraphs, bullets, and ordered `steps`. Attach web links and repository references from the manifest’s `sources` map with `sourceRefs` on articles, diagrams, and data sections.
+
+`data` displays typed rows in a table by default. For a bar chart, set `intent: compare` and provide a text column followed by a numeric column, with 3 to 12 unique categories. For a trend chart, set `intent: trend` and provide an ISO date (`YYYY-MM-DD`) column followed by a numeric column, with unique dates and at least three measured values. Charts keep the full table under **Exact values**. Missing values appear as **Unavailable**.
+
+Try the [research report example](examples/research/report.yaml).
+
+```sh
+showme render examples/research/report.yaml --open
+showme help data
+```
+
+### Acceptance criteria
+
+Add one `acceptance-criteria` item per requirement. Set the status to `met`, `partial`, or `gap`. A `path` points to a file relative to the manifest. A `section` names a report section by its title. Add `check` to select a named verification result, or `file` and an optional one-based `hunk` to select a Git diff. A `met` item becomes `partial` when some evidence is unavailable and `gap` when all evidence is missing.
+
+```yaml
+type: acceptance-criteria
+items:
+  - requirement: The delivery inspector shows retry state.
+    status: met
+    evidence:
+      - { label: Screenshot, section: Delivery inspector UI }
+      - { label: Original capture, path: after.png }
+  - requirement: Retry latency stays below 50 ms in staging.
+    status: gap
+    note: Staging verification is pending.
+```
 
 ## Sponsor
 

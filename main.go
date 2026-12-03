@@ -5,18 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 )
 
-var version = "0.4.0"
+var version = "0.5.0"
 
 //go:embed tests/fixtures/help.txt tests/fixtures/sections/*.txt skills/show-me
 var cliFiles embed.FS
@@ -114,6 +111,8 @@ func run(argv []string) error {
 	const common = "no-open portable"
 	var a args
 	switch command {
+	case "view":
+		a, err = flags(rest, true, "", "")
 	case "hub":
 		a, err = flags(rest, false, "no-open", "")
 	case "install-skill":
@@ -144,6 +143,11 @@ func run(argv []string) error {
 	var source []byte
 	open := !a.has("no-open")
 	switch command {
+	case "view":
+		if len(a.pos) != 1 {
+			return errors.New("Usage: showme view <index.html>")
+		}
+		return viewReport(resolve(cwd, a.pos[0]))
 	case "hub":
 		output, err := rebuildHub(filepath.Join(cwd, ".showme"))
 		if err != nil {
@@ -323,45 +327,10 @@ func printReport(path string, open bool) {
 	if !open {
 		return
 	}
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path)}
-	if runtime.GOOS == "windows" {
-		if strings.HasPrefix(u.Path, "//") {
-			u.Host, u.Path, _ = strings.Cut(u.Path[2:], "/")
-			u.Path = "/" + u.Path
-		} else {
-			u.Path = "/" + u.Path
-		}
+	if err := openTarget(path); err != nil {
+		fmt.Fprintln(os.Stderr, "showme:", err)
 	}
-	var command string
-	var args []string
-	switch runtime.GOOS {
-	case "darwin":
-		command, args = "open", []string{u.String()}
-	case "windows":
-		command, args = "rundll32.exe", []string{"url.dll,FileProtocolHandler", u.String()}
-	default:
-		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-			fmt.Fprintln(os.Stderr, "showme: no graphical session detected")
-			return
-		}
-		command, args = "xdg-open", []string{u.String()}
-	}
-	process := exec.Command(command, args...)
-	if err := process.Start(); err == nil {
-		done := make(chan error, 1)
-		go func() { done <- process.Wait() }()
-		select {
-		case err := <-done:
-			if err == nil {
-				return
-			}
-		case <-time.After(500 * time.Millisecond):
-			return
-		}
-	}
-	fmt.Fprintf(os.Stderr, "showme: browser launch failed (%s)\n", command)
 }
-
 func marshal(value any) ([]byte, error) {
 	var out strings.Builder
 	writer := json.NewEncoder(&out)
