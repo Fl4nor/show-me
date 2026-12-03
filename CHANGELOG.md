@@ -6,6 +6,9 @@
 - Record acceptance criteria and link them to checks, diffs, and other report evidence.
 - Open local reports with `showme view` to launch original evidence in the system’s default apps.
 - Give report content more room by removing the Report details sidebar. Generation and Git metadata remain in each report’s `metadata.json`.
+- Browse reports in an interactive terminal with `showme browse`, or list them as JSON with `showme browse --json`.
+- Print the bundled agent skill and its evidence guide with `showme skill show`.
+- Install the latest stable GitHub release in place with `showme update`. The updater verifies the checksum and version before replacing the executable.
 
 ## 0.4.0
 

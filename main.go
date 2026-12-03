@@ -88,6 +88,11 @@ func run(argv []string) error {
 	case "version", "--version":
 		fmt.Println(version)
 		return nil
+	case "update":
+		if len(rest) != 0 {
+			return errors.New("Usage: showme update")
+		}
+		return updateCommand(version)
 	case "schema":
 		if len(rest) != 0 {
 			return errors.New("Usage: showme schema")
@@ -102,6 +107,17 @@ func run(argv []string) error {
 			}
 		}
 		return errors.New("Usage: showme help <section-type>")
+	case "skill":
+		if len(rest) > 0 && rest[0] == "show" {
+			switch {
+			case len(rest) == 1:
+				return printFile("skills/show-me/SKILL.md")
+			case len(rest) == 2 && rest[1] == "references/evidence.md":
+				return printFile("skills/show-me/references/evidence.md")
+			default:
+				return errors.New("Usage: showme skill show [references/evidence.md]")
+			}
+		}
 	}
 
 	cwd, err := os.Getwd()
@@ -115,6 +131,8 @@ func run(argv []string) error {
 		a, err = flags(rest, true, "", "")
 	case "hub":
 		a, err = flags(rest, false, "no-open", "")
+	case "browse":
+		a, err = flags(rest, false, "json", "")
 	case "install-skill":
 		a, err = flags(rest, false, "project", "dir")
 	case "skill":
@@ -143,6 +161,8 @@ func run(argv []string) error {
 	var source []byte
 	open := !a.has("no-open")
 	switch command {
+	case "browse":
+		return browseReports(filepath.Join(cwd, ".showme"), a.has("json"))
 	case "view":
 		if len(a.pos) != 1 {
 			return errors.New("Usage: showme view <index.html>")

@@ -44,6 +44,10 @@ PowerShell installs to `%USERPROFILE%\.local\bin` by default and adds the instal
 
 Run `showme --version` to confirm which version your shell uses. Git commands require Git, and `verify` uses the system shell. See the [build workflow](.github/workflows/build.yml) for source build steps.
 
+### Updating
+
+Run `showme update` to install the latest stable GitHub release for your platform. It verifies the archive's SHA-256 checksum and replaces the executable you ran in place. If your version predates the update command, rerun the installer above.
+
 ### Agent skills
 
 Install the bundled skill for your agent. This example uses Codex.
@@ -55,6 +59,8 @@ showme skill install codex
 Supported agents are `claude`, `codex`, `opencode`, `cursor`, `gemini`, and `copilot`. Add `--project` to install in the current project, or use `showme install-skill --dir <path>` for a custom location.
 
 Rerun the installer to update the CLI and refresh existing user-level Show Me skills in the supported agents' default directories. To refresh a project or custom install, rerun the skill command you used to install it.
+
+Run `showme skill show` to print the bundled Markdown to stdout without installing it. Use `showme skill show references/evidence.md` to read the evidence guide.
 
 ## Usage
 
@@ -69,12 +75,15 @@ showme audio before.wav after.wav
 showme tree --depth 3
 showme worktrees
 showme hub
+showme browse
 ```
 
 - `showme render` uses the canonical `session` layout by default (`template: custom` keeps custom order).
 - `showme help <section-type>` and `showme schema` print manifest fields.
 - Reports render Mermaid offline. Use **Fit width** for wide diagrams, adjust the zoom, or switch to fullscreen. Collapse **Contents** to make more room.
 - Output goes to `.showme/reports/` and updates `.showme/index.html`. Each report directory includes its manifest and a `metadata.json` file with generation and Git details.
+- Run `showme browse` in the project directory to browse reports in your terminal. Press `/` to filter by title, summary, branch, verdict, or date. Use `Page Up` and `Page Down` to scroll the preview and `Enter` to open the selected HTML report in your browser.
+- Use `showme browse --json` for a newest-first array of report titles, summaries, dates, branches, verdicts, and absolute HTML paths.
 - Use `showme view <index.html>` to open a report or the hub with native file opening. Keep the command running while reviewing. **Open original** uses your Windows, macOS, or Linux default app for the source file. Opening the HTML directly gives you browser-managed file links. Portable reports retain bundled previews and in-report evidence links.
 
 ### Research reports

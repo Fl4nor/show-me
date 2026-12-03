@@ -12,12 +12,27 @@ try {
   const version = checked(cwd, [cli, "--version"], env);
   assert.match(version, /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
   assert.equal(checked(cwd, [cli, "version"], env), version);
+  assert.match(checked(cwd, [cli, "browse"], env), /No reports yet/);
+  assert.deepEqual(JSON.parse(checked(cwd, [cli, "browse", "--json"], env)), []);
   const path = checked(cwd, [cli, "render", diagrams, "--portable", "--no-open"], env);
   const html = readFileSync(join(dirname(path), "portable.html"), "utf8");
   assert.equal((html.match(/class="diagram-canvas"[^>]* data-mermaid><svg/g) || []).length, 6);
   assert.match(readFileSync(join(cwd, ".showme", "index.html"), "utf8"), /Six Mermaid diagrams/);
+  const reports = JSON.parse(checked(cwd, [cli, "browse", "--json"], env));
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].title, "Six Mermaid diagrams");
+  assert.equal(reports[0].path, path);
   const skill = checked(cwd, [cli, "install-skill", "--dir", "Skill with spaces"], env);
   assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /showme verify/);
+  for (const name of ["SKILL.md", "references/evidence.md"]) {
+    const args = name === "SKILL.md" ? [] : [name];
+    const result = exec(cwd, [cli, "skill", "show", ...args], env);
+    assert.equal(result.exitCode, 0, result.stderr.toString());
+    assert.deepEqual(result.stdout, readFileSync(join(skill, name)));
+  }
+  const headless = exec(cwd, [cli, "browse"], env);
+  assert.equal(headless.exitCode, 1);
+  assert.match(headless.stderr.toString(), /requires an interactive terminal/);
   for (const [agent, directory] of Object.entries({ claude: ".claude", codex: ".agents", opencode: ".opencode", cursor: ".cursor", gemini: ".gemini", copilot: ".github" })) {
     const target = checked(cwd, [cli, "skill", "install", agent, "--project"], env);
     assert.equal(target, join(cwd, directory, "skills", "show-me"));

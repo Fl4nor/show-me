@@ -24,6 +24,10 @@ func shellCommand(command string) *exec.Cmd {
 	return exec.Command("sh", "-c", command)
 }
 
+func replaceRunningExecutable(staged, path string) error {
+	return os.Rename(staged, path)
+}
+
 func openTarget(target string) error {
 	command := "open"
 	if runtime.GOOS == "linux" {

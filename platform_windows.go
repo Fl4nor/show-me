@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,6 +18,24 @@ var ole = syscall.NewLazyDLL("ole32.dll")
 var coInitializeEx = ole.NewProc("CoInitializeEx")
 var coUninitialize = ole.NewProc("CoUninitialize")
 var assocIsDangerous = syscall.NewLazyDLL("shlwapi.dll").NewProc("AssocIsDangerous")
+
+func replaceRunningExecutable(staged, path string) error {
+	// Windows permits renaming a running executable, but may prevent deleting it.
+	previous := path + ".update-old"
+	if err := os.Remove(previous); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(path, previous); err != nil {
+		return err
+	}
+	if err := os.Rename(staged, path); err != nil {
+		if restoreErr := os.Rename(previous, path); restoreErr != nil {
+			return errors.Join(err, fmt.Errorf("restore previous executable from %s: %w", previous, restoreErr))
+		}
+		return err
+	}
+	return nil
+}
 
 func openTarget(target string) error {
 	path, err := syscall.UTF16PtrFromString(target)

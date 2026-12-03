@@ -23,7 +23,7 @@ compatibility: Requires the showme CLI on PATH.
    - Add `article` (`bullets`, `callouts`) for concise outcome/impact.
    - Add an `acceptance-criteria` item for each requirement. Link to a named check, diff hunk, report section, or original file that demonstrates it. Use `partial` or `gap` when coverage is incomplete.
    - Reference `.showme/checks.json` in `test-results` (`checksFile`) and use `metrics` with `better: lower|higher` when measured.
-   - Add `image-compare` / `video-compare` / `audio-compare` for UI or runtime impact, following [references/evidence.md](references/evidence.md).
+   - Add `image-compare` / `video-compare` / `audio-compare` for UI or runtime impact, following [references/evidence.md](references/evidence.md). If you read this skill from stdout, run `showme skill show references/evidence.md` for the guide.
    - Add `diagram-compare` or `diagram` (Mermaid `architecture`, `sequence`, `data-flow`, `state`) for structural, API, or flow changes.
    - Add `git-diff` with `annotations` explaining *why* key files changed.
 4. Run `showme render report.yaml --open` (or `--no-open` headless). Return the generated `index.html` path and state any gaps. Use `showme view <index.html>` when the reviewer needs to open original files in their OS default app.

@@ -1,5 +1,6 @@
 Usage:
   showme version | showme --version
+  showme update
   showme render <report.yaml|report.json> [--open] [--no-open] [--portable]
   showme view <index.html>
   showme verify --cmd <command> [--name <label>] [--out <checks.json>] [--append] [--no-open]
@@ -10,7 +11,9 @@ Usage:
   showme tree [directory] [--depth 3] [--portable] [--no-open]
   showme worktrees [--portable] [--no-open]
   showme hub [--no-open]
+  showme browse [--json]
   showme skill install <claude|codex|opencode|cursor|gemini|copilot> [--project]
+  showme skill show [references/evidence.md]
   showme install-skill [--project] [--dir <path>]
   showme help <section-type>
   showme schema

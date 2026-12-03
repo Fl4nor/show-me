@@ -51,7 +51,11 @@ function sameReport(bun: string, go: string, portable: boolean) {
 try {
   assert.deepEqual(JSON.parse(checked(cwd, [...goCLI, "schema"])), JSON.parse(checked(cwd, [...bunCLI, "schema"])));
   for (const args of [[], ["-h"], ["render", "--help"], ...names.map((name) => ["help", name])]) {
-    assert.equal(checked(cwd, [...goCLI, ...args]), checked(cwd, [...bunCLI, ...args]));
+    const help = checked(cwd, [...goCLI, ...args])
+      .replace("  showme update\n", "")
+      .replace("  showme browse [--json]\n", "")
+      .replace("  showme skill show [references/evidence.md]\n", "");
+    assert.equal(help, checked(cwd, [...bunCLI, ...args]));
   }
   for (const args of [
     ["help"], ["--unknown"], ["schema", "unexpected"], ["render"], ["render", "--wat"], ["render", "--open=false"],

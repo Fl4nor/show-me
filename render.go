@@ -494,6 +494,7 @@ func renderTemplate(name string, data any) ([]byte, error) {
 type hubEntry struct {
 	metadata
 	Link, Branch, Search string
+	path                 string
 }
 
 func rebuildHub(root string) (string, error) {
@@ -501,11 +502,11 @@ func rebuildHub(root string) (string, error) {
 	return filepath.Join(root, "index.html"), err
 }
 
-func refreshHub(root string) error {
+func loadReportEntries(root string) ([]hubEntry, error) {
 	dir := filepath.Join(root, "reports")
 	dirs, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+		return nil, err
 	}
 	var entries []hubEntry
 	for _, item := range dirs {
@@ -520,7 +521,7 @@ func refreshHub(root string) error {
 		if err != nil {
 			continue
 		}
-		var entry hubEntry
+		entry := hubEntry{path: filepath.Join(path, "index.html")}
 		if err := json.Unmarshal(content, &entry.metadata); err != nil {
 			continue
 		}
@@ -539,6 +540,14 @@ func refreshHub(root string) error {
 		entries = append(entries, entry)
 	}
 	sort.SliceStable(entries, func(i, j int) bool { return entries[i].CreatedAt > entries[j].CreatedAt })
+	return entries, nil
+}
+
+func refreshHub(root string) error {
+	entries, err := loadReportEntries(root)
+	if err != nil {
+		return err
+	}
 	body, err := renderTemplate("hub", struct {
 		Entries []hubEntry
 		Version string
