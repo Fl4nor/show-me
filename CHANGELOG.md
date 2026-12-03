@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Use a shared report layout with a contents rail, a session overview, and responsive light and dark themes.
+- Write research directly in HTML with the bundled reading theme and sample. Existing research manifests with articles, data tables, charts, and citations still render.
+- Find command arguments and flags in the expanded CLI help.
+- Group embedded manifest and report assets under `internal/` and keep the Bun compatibility implementation with its tests.
+
 ## 0.5.0
 
 - Write research reports with ordered findings, cited web and repository sources, and typed data tables. Eligible comparisons and dated series include offline charts.

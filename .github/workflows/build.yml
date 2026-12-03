@@ -5,7 +5,6 @@ on:
     inputs:
       version:
         type: string
-        default: v0.5.0
 
 permissions:
   contents: read
@@ -89,11 +88,15 @@ jobs:
           PLATFORM: ${{ matrix.os }}
           ARCH: ${{ matrix.arch }}
         run: |
-          export SHOWME_BUILD_VERSION="${SHOWME_BUILD_TAG#v}"
+          if [[ -n $SHOWME_BUILD_TAG ]]; then
+            export SHOWME_BUILD_VERSION="${SHOWME_BUILD_TAG#v}"
+          fi
           bin=showme
           if [[ $PLATFORM == windows ]]; then bin+=.exe; fi
           scripts/build.sh "dist/$bin"
-          test "$(./dist/$bin --version)" = "$SHOWME_BUILD_VERSION"
+          if [[ -n $SHOWME_BUILD_TAG ]]; then
+            test "$(./dist/$bin --version)" = "$SHOWME_BUILD_VERSION"
+          fi
           bun tests/smoke.ts "dist/$bin"
           scripts/release-notices.sh > dist/THIRD-PARTY-NOTICES.txt
           asset="showme-$PLATFORM-$ARCH"
@@ -118,7 +121,7 @@ jobs:
       - name: Check compatibility, offline reports and performance
         if: matrix.os == 'linux' && matrix.arch == 'x64'
         run: |
-          bun ./node_modules/typescript/bin/tsc --noEmit --target esnext --module preserve --moduleResolution bundler --allowImportingTsExtensions --types bun --skipLibCheck --strict packages/renderer/assets.d.ts packages/cli/bin.ts tests/*.ts internal/quickjs/*.ts
+          bun ./node_modules/typescript/bin/tsc --noEmit --target esnext --module preserve --moduleResolution bundler --allowImportingTsExtensions --types bun --skipLibCheck --strict tests/reference/*.ts tests/*.ts internal/quickjs/*.ts
           bun test
           bun tests/compat.ts dist/showme
           bun tests/offline.ts dist/showme

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, openSync, readFileSync, readdirSync, readSync, closeSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { TestItem } from "../schema/index.ts";
+import type { TestItem } from "./schema.ts";
 
 const IGNORED_DIRS = new Set([
   ".git", ".showme", "node_modules", "dist", "build", ".next", "target", ".venv", "__pycache__",

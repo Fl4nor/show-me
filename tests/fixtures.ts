@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 export const repo = resolve(import.meta.dir, "..");
-export const bunCLI = [process.execPath, join(repo, "packages", "cli", "bin.ts")];
+export const bunCLI = [process.execPath, join(repo, "tests", "reference", "bin.ts")];
 export const diagrams = join(repo, "tests", "fixtures", "diagrams.yaml");
 
 export function exec(cwd: string, cmd: string[], extraEnv: Record<string, string> = {}) {

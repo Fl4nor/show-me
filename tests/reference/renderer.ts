@@ -2,17 +2,19 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import reportCss from "./report.css" with { type: "text" };
-import reportJs from "./report.js" with { type: "text" };
+import reportCss from "../../internal/web/report.css" with { type: "text" };
+import reportJs from "../../internal/web/report.js" with { type: "text" };
 import { renderResearchCitations, renderResearchData } from "./research.ts";
-import diff2htmlCss from "./vendor/diff2html.min.css" with { type: "text" };
-import diff2htmlLicense from "./vendor/diff2html-LICENSE.md" with { type: "text" };
-import plexSerifLicense from "./vendor/ibm-plex-serif-LICENSE.txt" with { type: "text" };
-import plexMonoLicense from "./vendor/ibm-plex-mono-LICENSE.txt" with { type: "text" };
-import plexSerifWoff2 from "./vendor/ibm-plex-serif.woff2" with { type: "file" };
-import plexMonoWoff2 from "./vendor/ibm-plex-mono.woff2" with { type: "file" };
-import logoDarkSvg from "../../assets/logo-dark.svg" with { type: "text" };
-import logoLightSvg from "../../assets/logo-light.svg" with { type: "text" };
+import diff2htmlCss from "../../internal/web/vendor/diff2html.min.css" with { type: "text" };
+import diff2htmlLicense from "../../internal/web/vendor/diff2html-LICENSE.md" with { type: "text" };
+import readingLayout from "../../skills/show-me/references/reading/layout.css" with { type: "text" };
+import readingPalette from "../../skills/show-me/references/reading/palette.css" with { type: "text" };
+import interWoff2 from "../../skills/show-me/references/reading/fonts/inter.woff2" with { type: "file" };
+import openMonoWoff2 from "../../skills/show-me/references/reading/fonts/openmono-regular.woff2" with { type: "file" };
+import openMonoBoldWoff2 from "../../skills/show-me/references/reading/fonts/openmono-bold.woff2" with { type: "file" };
+import interLicense from "../../skills/show-me/references/reading/fonts/inter-LICENSE.txt" with { type: "text" };
+import openMonoLicense from "../../skills/show-me/references/reading/fonts/openmono-LICENSE.txt" with { type: "text" };
+import logoFile from "../../skills/show-me/references/reading/logo.png" with { type: "file" };
 import {
   changedFileTree,
   diffAnchor,
@@ -29,9 +31,9 @@ import {
   table,
   treeMarkup,
   type ReportStats,
-} from "../components/index.ts";
-import type { DiffFileEntry, HubReportEntry, fileTree, gitContext, gitDiff, worktrees } from "../collectors/index.ts";
-import type { Manifest, Section, SessionMeta, TestItem } from "../schema/index.ts";
+} from "./components.ts";
+import type { DiffFileEntry, HubReportEntry, fileTree, gitContext, gitDiff, worktrees } from "./collectors.ts";
+import type { Manifest, Section, SessionMeta, TestItem } from "./schema.ts";
 
 type GitDiff = ReturnType<typeof gitDiff>;
 type MediaSection = Extract<Section, { type: "image-compare" | "video-compare" | "audio-compare" }>;
@@ -307,13 +309,15 @@ function renderSection(section: Exclude<ResolvedSection, CriterionSection>, id: 
 }
 
 const toData = (file: string, mime: string) => `data:${mime};base64,${readFileSync(file).toString("base64")}`;
+const logo = toData(resolve(import.meta.dir, logoFile), "image/png");
 const fonts = [
-  { face: "serif", file: plexSerifWoff2 },
-  { face: "mono", file: plexMonoWoff2 },
-].map(({ face, file }) =>
-  `@font-face { font-family: "Plex ${face}"; src: url("${toData(resolve(import.meta.dir, file), "font/woff2")}") format("woff2"); font-display: swap; }`).join("\n");
-const css = [fonts, diff2htmlCss, reportCss].join("\n");
-const notices = [diff2htmlLicense, plexSerifLicense, plexMonoLicense].join("\n").replaceAll("--", "&#45;&#45;");
+  { family: "Inter", file: interWoff2, weight: "100 900" },
+  { family: "OpenMono", file: openMonoWoff2, weight: "400" },
+  { family: "OpenMono", file: openMonoBoldWoff2, weight: "700" },
+].map(({ family, file, weight }) =>
+  `@font-face { font-family: "${family}"; src: url("${toData(resolve(import.meta.dir, file), "font/woff2")}") format("woff2"); font-weight: ${weight}; font-display: swap; }`).join("\n");
+const css = [fonts, diff2htmlCss, readingPalette, readingLayout, reportCss].join("\n");
+const notices = [diff2htmlLicense, interLicense, openMonoLicense].join("\n").replaceAll("--", "&#45;&#45;");
 const scriptHash = createHash("sha256").update(reportJs).digest("base64");
 
 function documentShell(title: string, body: string, homeHref = "#report") {
@@ -331,7 +335,7 @@ ${notices}
 </head>
 <body>
 <a class="skip" href="#report">Skip to report</a>
-<header class="site-head"><div><a class="wordmark" href="${escape(homeHref)}" aria-label="Show Me"><span class="logo-dark" aria-hidden="true">${logoDarkSvg}</span><span class="logo-light" aria-hidden="true">${logoLightSvg}</span></a>
+<header class="masthead"><div><a class="wordmark" href="${escape(homeHref)}" aria-label="Show Me"><img src="${logo}" alt="" width="98" height="18"></a>
   <label data-enhance hidden>Theme <select data-theme-picker><option value="system">System</option>
     <option value="light">Light</option><option value="dark">Dark</option></select></label></div></header>
 ${body}
@@ -387,28 +391,26 @@ export function renderReport(report: Report, directory: string, portable: boolea
     const citations = "sourceRefs" in section
       ? renderResearchCitations(section.sourceRefs, report.sources, source, report.metadata.git?.worktree)
       : "";
-    return `<section id="${id}"><h2>${escape(title)}</h2>${content}${citations}</section>`;
+    return `<section id="${id}"><h2 class="section-title">${escape(title)}</h2>${content}${citations}</section>`;
   }).join("\n");
   if (Object.keys(files).length) writeFileSync(join(directory, "sources.json"), JSON.stringify(files), { mode: 0o600 });
 
   const verdictHtml = report.template === "session" || report.session || checkTotal > 0 || stats.filesChanged > 0
     ? executiveHeader(report.session, stats)
     : "";
-  const hubLink = portable ? "" : '<a class="hub-back" href="../../index.html">← All session reports</a>';
+  const hubLink = portable ? "" : '<a class="report-back" href="../../index.html">← All session reports</a>';
 
-  const body = `<div class="layout">
-  <aside class="sections"><details open data-preference="sections"><summary>Contents</summary>
-    <nav aria-label="Report contents"><ul>${links}</ul></nav>
-    ${changed.length ? `<details class="changed-paths"><summary>Changed files (${changed.length})</summary><nav aria-label="Changed files">
-      <ul>${changed.join("")}</ul></nav></details>` : ""}
-    ${hubLink}
-  </details></aside>
-  <main id="report" tabindex="-1">
-    <header class="intro"><h1>${escape(report.title)}</h1>${report.summary ? `<p>${escape(report.summary)}</p>` : ""}</header>
-    ${verdictHtml}
-    <article>${htmlBody}</article>
-  </main>
-</div>`;
+  const body = `<main id="report" class="report-frame" tabindex="-1">
+  <header class="report-intro">${hubLink}<h1>${escape(report.title)}</h1>${report.summary ? `<p>${escape(report.summary)}</p>` : ""}</header>
+  <div class="report-layout">
+    <aside class="contents sections"><details open data-preference="sections"><summary>Contents</summary>
+      <nav aria-label="Report contents"><ul>${verdictHtml ? '<li><a href="#overview">Overview</a></li>' : ""}${links}</ul></nav>
+      ${changed.length ? `<details class="changed-paths"><summary>Changed files (${changed.length})</summary><nav aria-label="Changed files">
+        <ul>${changed.join("")}</ul></nav></details>` : ""}
+    </details></aside>
+    <article class="report-content">${verdictHtml}${htmlBody}</article>
+  </div>
+</main>`;
 
   return documentShell(report.title, body);
 }
@@ -435,7 +437,7 @@ export function renderHub(entries: HubReportEntry[], rendererVersion: string) {
 
   const body = `<div class="hub-shell">
   <main id="report" tabindex="-1">
-    <header class="intro">
+    <header class="report-intro">
       <h1>Session Reports</h1>
       <p>${entries.length} generated ${entries.length === 1 ? "report" : "reports"} · Show Me ${escape(rendererVersion)}</p>
     </header>

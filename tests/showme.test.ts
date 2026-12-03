@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gitDiff, worktrees } from "../packages/collectors/index.ts";
+import { bunCLI, repo } from "./fixtures.ts";
+import { gitDiff, worktrees } from "./reference/collectors.ts";
 
-const project = join(import.meta.dir, "..");
-const cli = join(project, "packages", "cli", "bin.ts");
+const [, cli] = bunCLI;
 const temporary: string[] = [];
 function fixture() {
   const path = realpathSync(mkdtempSync(join(tmpdir(), "showme-test-")));
@@ -39,7 +39,7 @@ test("renders a compound YAML report with local, portable, and hub evidence", ()
   const cwd = fixture();
   mkdirSync(join(cwd, "subdir"));
   writeFileSync(join(cwd, "subdir", "note.txt"), "nested");
-  const input = join(project, "examples/session-review/report.yaml");
+  const input = join(repo, "examples/session-review/report.yaml");
   const output = showme(cwd, "render", input, "--portable");
   const html = readFileSync(output, "utf8");
   const portable = readFileSync(join(dirname(output), "portable.html"), "utf8");

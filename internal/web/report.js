@@ -31,7 +31,7 @@
   for (const panel of document.querySelectorAll("[data-preference]")) {
     const key = panel.dataset.preference;
     const saved = preference(key);
-    panel.open = saved === null || saved === undefined ? !matchMedia("(max-width: 42rem)").matches : saved === "true";
+    panel.open = saved === null || saved === undefined ? !matchMedia("(max-width: 48rem)").matches : saved === "true";
     panel.addEventListener("toggle", () => preference(key, String(panel.open)));
   }
   for (const control of document.querySelectorAll("[data-enhance]")) control.hidden = false;
@@ -453,6 +453,14 @@
   function openEvidence() {
     const [anchor, hunk] = location.hash.slice(1).split("-hunk-");
     const target = document.getElementById(anchor);
+    const section = target?.closest(".report-content > section");
+    for (const link of document.querySelectorAll(".contents nav a")) {
+      if (link.hash === `#${section?.id}` || (target && link.hash === `#${target.id}`)) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    }
     if (!target) return;
     const diffSection = target.closest("[data-diff-section]");
     if (diffSection) {

@@ -6,8 +6,10 @@ os=$(go env GOOS)
 bin=showme
 if [[ $os == windows ]]; then bin+=.exe; fi
 output=${1:-dist/$bin}
-version=${SHOWME_BUILD_VERSION:-0.5.0}
-flags=(-s -w "-X main.version=$version")
+flags=(-s -w)
+if [[ -n ${SHOWME_BUILD_VERSION:-} ]]; then
+  flags+=("-X main.version=$SHOWME_BUILD_VERSION")
+fi
 if [[ $os == linux ]]; then
   flags+=(-linkmode=external -extldflags=-static)
 fi

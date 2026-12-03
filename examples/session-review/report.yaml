@@ -1,5 +1,5 @@
 title: Extract retry queue into dedicated worker
-summary: Moves exponential-backoff retries out of the HTTP ingress handler into an async worker queue and surfaces queue state in the delivery inspector.
+summary: The API responds with 202 Accepted while a bounded worker retries failed deliveries up to three times with jittered backoff before dead-lettering. The delivery inspector shows queue depth, retry state, and backoff by attempt.
 template: session
 
 session:
@@ -12,18 +12,6 @@ session:
     - Load test was run against a local mock receiver, not staging.
 
 sections:
-  - type: article
-    title: Outcome & decisions
-    bullets:
-      - API handler enqueues delivery jobs and responds immediately with 202 Accepted.
-      - Worker retries up to 3 times with jittered backoff before dead-lettering.
-      - Delivery inspector surfaces live queue depth and per-attempt backoff state.
-    callouts:
-      - kind: impact
-        text: P95 webhook ingress latency dropped from 420ms to 18ms under simulated downstream timeouts.
-      - kind: decision
-        text: Used a bounded in-process queue first to keep deployment single-binary; interface allows Redis swap later.
-
   - type: acceptance-criteria
     items:
       - requirement: Acknowledge delivery before background retries.

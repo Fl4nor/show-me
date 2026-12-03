@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 
 for path in LICENSE internal/quickjs/quickjs/LICENSE \
   node_modules/{beautiful-mermaid/LICENSE,elkjs/LICENSE.md,entities/LICENSE} \
-  packages/renderer/vendor/*LICENSE*; do
+  internal/web/vendor/*LICENSE* skills/show-me/references/reading/fonts/*LICENSE*; do
   printf '\n---- %s ----\n' "$path"
   cat "$path"
 done

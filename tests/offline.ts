@@ -82,6 +82,14 @@ try {
       ws.send(JSON.stringify({ id: call, method, params, sessionId }));
     });
   }
+  async function navigate(url: string) {
+    const load = new Promise<void>((done, fail) => {
+      const timeout = setTimeout(() => fail(Error("Report load timed out")), 10_000);
+      loaded = () => { clearTimeout(timeout); done(); };
+    });
+    await send("Page.navigate", { url });
+    await load;
+  }
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   ({ sessionId } = await send("Target.attachToTarget", { targetId, flatten: true }));
   await send("Page.enable");
@@ -90,15 +98,7 @@ try {
   await send("Network.emulateNetworkConditions", {
     offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
   });
-  const load = new Promise<void>((done, fail) => {
-    const timeout = setTimeout(() => fail(Error("Report load timed out")), 10_000);
-    loaded = () => {
-      clearTimeout(timeout);
-      done();
-    };
-  });
-  await send("Page.navigate", { url: pathToFileURL(portable).href });
-  await load;
+  await navigate(pathToFileURL(portable).href);
 
   const verify = async () => {
     const find = (selector: string) => document.querySelector(selector) as HTMLElement;
@@ -139,8 +139,11 @@ try {
     hunk.click();
     await hashChanged;
     expect(changedFile.open && folder.open && !changedFile.closest("[hidden]"), "hunk reveals the collapsed, filtered changed file");
-    expect(document.querySelectorAll(".layout > aside").length === 1, "Contents is the only sidebar");
-    const mainWidth = () => find("#report").clientWidth;
+    const selected = find('.contents nav[aria-label="Report contents"] a[aria-current="location"]');
+    expect(selected.getAttribute("href") === "#" + changedFile.closest(".report-content > section")!.id, "deep links identify their report section");
+    expect(document.querySelectorAll(".report-layout > aside").length === 1, "Contents is the only sidebar");
+    expect(find(".contents").getBoundingClientRect().left > find(".report-content").getBoundingClientRect().left, "Contents is on the right on desktop");
+    const mainWidth = () => find(".report-content").clientWidth;
     const contents = find(".sections > details") as HTMLDetailsElement;
     const expandedWidth = mainWidth();
     find(".sections summary").click();
@@ -151,11 +154,24 @@ try {
     const canvas = find(".diagram-canvas");
     const svg = canvas.querySelector("svg")!;
     const node = svg.querySelector(".node rect")!;
+    set("[data-theme-picker]", "light");
+    expect(getComputedStyle(document.body).backgroundColor === "rgb(251, 251, 251)", "light evidence palette");
+    const wordmark = find(".wordmark img") as HTMLImageElement;
+    expect(wordmark.naturalWidth === 49 && wordmark.width === 98, "embedded pixel wordmark loads at 2×");
+    expect(getComputedStyle(wordmark).filter === "none", "light wordmark uses black pixels");
     const lightFill = getComputedStyle(node).fill;
     expect(canvas.scrollWidth > canvas.clientWidth, "wide Mermaid diagram scrolls at native size");
     expect(Math.abs(svg.getBoundingClientRect().width - Number(svg.getAttribute("width"))) < 1, "default zoom preserves SVG width");
     set("[data-theme-picker]", "dark");
     expect(document.documentElement.dataset.theme === "dark", "theme picker");
+    expect(getComputedStyle(wordmark).filter === "invert(1)", "dark wordmark uses white pixels");
+    await document.fonts.ready;
+    expect(getComputedStyle(document.body).backgroundColor === "rgb(12, 12, 12)", "dark evidence palette");
+    expect(getComputedStyle(find("h1")).fontFamily.startsWith("OpenMono"), "dark report headings use OpenMono");
+    expect(getComputedStyle(document.body).fontFamily.startsWith("Inter"), "dark report prose uses Inter");
+    expect([...document.fonts].filter(font => font.status === "loaded").some(font => font.family === "OpenMono"), "OpenMono loads offline");
+    expect(find("#overview .report-facts dt").textContent === "Verdict", "overview pairs labels with status and measured values");
+    expect(getComputedStyle(find(".report-facts")).borderRadius === "0px", "dark report panels have square corners");
     expect(getComputedStyle(node).fill !== lightFill && getComputedStyle(node).stroke !== "none", "diagram palette follows the report theme");
     const fit = find("[data-fit-width]");
     fit.click();
@@ -197,7 +213,10 @@ try {
     expression: `(() => {
       const contents = document.querySelector(".sections > details");
       contents.open = false;
+      window.scrollTo(0, 0);
+      const panel = contents.closest(".contents");
       return getComputedStyle(contents.firstElementChild).writingMode === "horizontal-tb"
+        && panel.getBoundingClientRect().bottom <= document.querySelector(".report-content").getBoundingClientRect().top
         && document.documentElement.scrollWidth === document.documentElement.clientWidth;
     })()`,
     returnByValue: true,
@@ -205,6 +224,31 @@ try {
   assert.equal(mobile.result.value, true, "collapsed Contents stays horizontal on mobile without overflow");
   assert.ok([...external].every((id) => blocked.has(id)), "CSP blocks every external request");
   console.log("Portable report and controls passed in offline Chromium");
+
+  const skill = checked(cwd, [cli, "install-skill", "--dir", "Installed skill"]);
+  await navigate(pathToFileURL(join(skill, "references", "reading", "sample.html")).href);
+  for (const [width, theme, background] of [[1440, "light", "rgb(251, 251, 251)"], [390, "dark", "rgb(12, 12, 12)"]] as const) {
+    await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+    const reading = await send("Runtime.evaluate", {
+      expression: `(async () => {
+        await document.fonts.ready;
+        const wordmark = document.querySelector(".wordmark img");
+        return {
+          logoWidth: wordmark.naturalWidth,
+          logoFilter: getComputedStyle(wordmark).filter,
+          background: getComputedStyle(document.body).backgroundColor,
+          fonts: [...new Set([...document.fonts].filter(font => font.status === "loaded").map(font => font.family))].sort(),
+          fits: document.documentElement.scrollWidth === document.documentElement.clientWidth
+        };
+      })()`, returnByValue: true, awaitPromise: true,
+    });
+    assert.deepEqual(reading.result.value, {
+      logoWidth: 49, logoFilter: theme === "dark" ? "invert(1)" : "none", background,
+      fonts: ["Inter", "OpenMono"], fits: true,
+    });
+  }
+  console.log("Installed research sample passed offline in desktop light and mobile dark");
 
   if (process.platform === "linux") {
     const launcher = join(cwd, "xdg-open");
@@ -228,12 +272,7 @@ try {
     await send("Network.emulateNetworkConditions", {
       offline: false, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
     });
-    const nativeLoad = new Promise<void>((done, fail) => {
-      const timeout = setTimeout(() => fail(Error("Native report load timed out")), 10_000);
-      loaded = () => { clearTimeout(timeout); done(); };
-    });
-    await send("Page.navigate", { url: address });
-    await nativeLoad;
+    await navigate(address);
     const position = await send("Runtime.evaluate", {
       expression: `(() => {
         const link = document.querySelector('a[data-source][href*="example%20%23"]');

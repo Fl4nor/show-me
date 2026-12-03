@@ -13,15 +13,18 @@ try {
   assert.match(version, /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
   assert.equal(checked(cwd, [cli, "version"], env), version);
   const help = checked(cwd, [cli, "--help"], env);
-  assert.match(help, /^Show Me · HTML reports with evidence\n/);
-  assert.match(help, /^Reports\n[\s\S]+^Evidence\n[\s\S]+^Tools\n/m);
+  assert.match(help, /^DESCRIPTION\n  Build HTML reports with evidence\n\nUSAGE\n  showme <subcommand> \[flags\]/);
+  assert.match(help, /^GLOBAL FLAGS\n  --help, -h +Show help information\n  --version +Show version information\n\nSUBCOMMANDS\n  render +Build an HTML report from an evidence manifest/m);
   assert.doesNotMatch(help, /\x1b/);
   assert.equal(checked(cwd, [cli, "help"], env), help);
+  assert.equal(checked(cwd, [cli], env), help);
   const renderHelp = checked(cwd, [cli, "render", "-h"], env);
-  assert.match(renderHelp, /showme render <manifest.yaml\|manifest.json>.*--portable/);
+  assert.match(renderHelp, /^USAGE\n  showme render \[flags\] <manifest\.yaml\|manifest\.json>\n\nARGUMENTS\n  file string +Path to a YAML or JSON evidence manifest/m);
+  assert.match(renderHelp, /^FLAGS\n  --open +Open the report after rendering\n  --no-open +Keep the report closed\n  --portable +Write portable\.html/m);
+  assert.match(renderHelp, /^GLOBAL FLAGS\n  --help, -h +Show help information$/m);
   assert.equal(checked(cwd, [cli, "help", "render"], env), renderHelp);
   assert.match(checked(cwd, [cli, "skill", "--help"], env), /showme skill show/);
-  assert.match(checked(cwd, [cli, "worktrees", "--help"], env), /showme worktrees \[--no-open\]/);
+  assert.match(checked(cwd, [cli, "worktrees", "--help"], env), /^USAGE\n  showme worktrees \[flags\]\n\nFLAGS\n  --no-open /m);
   assert.match(checked(cwd, [cli, "help", "worktrees"], env), /"const": "worktrees"/);
   assert.match(checked(cwd, [cli, "browse"], env), /No reports yet/);
   assert.deepEqual(JSON.parse(checked(cwd, [cli, "browse", "--json"], env)), []);
@@ -35,7 +38,7 @@ try {
   assert.equal(reports[0].path, path);
   const skill = checked(cwd, [cli, "install-skill", "--dir", "Skill with spaces"], env);
   assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /showme verify/);
-  for (const name of ["SKILL.md", "references/evidence.md"]) {
+  for (const name of ["SKILL.md", "references/evidence.md", "references/reading/sample.html", "references/reading/theme.css"]) {
     const args = name === "SKILL.md" ? [] : [name];
     const result = exec(cwd, [cli, "skill", "show", ...args], env);
     assert.equal(result.exitCode, 0, result.stderr.toString());

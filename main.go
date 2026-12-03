@@ -13,9 +13,9 @@ import (
 	"strings"
 )
 
-var version = "0.5.0"
+var version = "0.6.0"
 
-//go:embed tests/fixtures/sections/*.txt skills/show-me
+//go:embed internal/manifest/sections/*.txt skills/show-me
 var cliFiles embed.FS
 
 func main() {
@@ -114,12 +114,14 @@ func run(argv []string) error {
 		if len(rest) > 0 && rest[0] == "show" {
 			switch {
 			case len(rest) == 1:
-				return printFile("skills/show-me/SKILL.md")
-			case len(rest) == 2 && rest[1] == "references/evidence.md":
-				return printFile("skills/show-me/references/evidence.md")
-			default:
-				return errors.New("Usage: showme skill show [references/evidence.md]")
+				return printFile(skillRoot + "/SKILL.md")
+			case len(rest) == 2:
+				switch rest[1] {
+				case "references/evidence.md", "references/reading/sample.html", "references/reading/theme.css":
+					return printFile(skillRoot + "/" + rest[1])
+				}
 			}
+			return errors.New("Usage: showme skill show [references/evidence.md|references/reading/sample.html|references/reading/theme.css]")
 		}
 	}
 
@@ -179,62 +181,7 @@ func run(argv []string) error {
 		printReport(output, open)
 		return nil
 	case "skill", "install-skill":
-		directory := ".agents"
-		if command == "skill" {
-			const usage = "Usage: showme skill install <claude|codex|opencode|cursor|gemini|copilot> [--project]"
-			if len(a.pos) != 2 || a.pos[0] != "install" {
-				return errors.New(usage)
-			}
-			switch a.pos[1] {
-			case "claude":
-				directory = ".claude"
-			case "codex":
-			case "opencode":
-				directory = ".opencode"
-				if !a.has("project") {
-					directory = filepath.Join(".config", "opencode")
-				}
-			case "cursor":
-				directory = ".cursor"
-			case "gemini":
-				directory = ".gemini"
-			case "copilot":
-				directory = ".copilot"
-				if a.has("project") {
-					directory = ".github"
-				}
-			default:
-				return fmt.Errorf("Unknown skill agent %q. %s", a.pos[1], usage)
-			}
-		}
-		base := a.flags["dir"]
-		if base != "" {
-			base = resolve(cwd, base)
-		} else {
-			base = cwd
-			if !a.has("project") {
-				base, err = os.UserHomeDir()
-				if err != nil {
-					return err
-				}
-			}
-			base = filepath.Join(base, directory, "skills", "show-me")
-		}
-		for _, name := range []string{"SKILL.md", "references/evidence.md", "agents/openai.yaml"} {
-			content, err := cliFiles.ReadFile("skills/show-me/" + name)
-			if err != nil {
-				return err
-			}
-			target := filepath.Join(base, filepath.FromSlash(name))
-			if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
-				return err
-			}
-			if err := os.WriteFile(target, content, 0644); err != nil {
-				return err
-			}
-		}
-		fmt.Println(base)
-		return nil
+		return installSkill(cwd, command, a)
 	case "verify":
 		if a.flags["cmd"] == "" {
 			return errors.New(`Usage: showme verify --cmd "<command>" [--name <label>] [--out <checks.json>] [--append] [--no-open]`)

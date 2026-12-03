@@ -1,4 +1,4 @@
-import { main } from "./index.ts";
+import { main } from "./cli.ts";
 
 try {
   await main(Bun.argv.slice(2));

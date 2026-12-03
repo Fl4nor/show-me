@@ -5,12 +5,9 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/base64"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"html/template"
 	"math"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -19,7 +16,10 @@ import (
 	"sync"
 )
 
-//go:embed templates/*.html assets/logo-*.svg packages/renderer/report.* packages/renderer/vendor/*.woff2 packages/renderer/vendor/*LICENSE* packages/renderer/vendor/diff2html.min.css
+//go:embed internal/web/templates/*.html internal/web/report.css internal/web/report.js
+//go:embed internal/web/vendor/diff2html-LICENSE.md internal/web/vendor/diff2html.min.css
+//go:embed skills/show-me/references/reading/palette.css skills/show-me/references/reading/layout.css
+//go:embed skills/show-me/references/reading/logo.png skills/show-me/references/reading/fonts
 var renderFiles embed.FS
 
 func resource(name string) []byte {
@@ -34,38 +34,47 @@ type document struct {
 	Title, Home, ScriptHash string
 	CSS                     template.CSS
 	JS                      template.JS
-	Notices, LogoDark       template.HTML
-	LogoLight               template.HTML
+	Notices                 template.HTML
+	Logo                    template.URL
 	Body                    template.HTML
 }
 
 func documentHTML(title, home string, body []byte) ([]byte, error) {
-	const prefix = "packages/renderer/"
+	const prefix = "internal/web/"
+	const reading = "skills/show-me/references/reading/"
 	script := resource(prefix + "report.js")
 	hash := sha256.Sum256(script)
 	var css strings.Builder
-	for _, face := range []string{"serif", "mono"} {
-		fmt.Fprintf(&css, `@font-face { font-family: "Plex %s"; src: url("%s") format("woff2"); font-display: swap; }%s`,
-			face, dataURL("font/woff2", resource(prefix+"vendor/ibm-plex-"+face+".woff2")), "\n")
+	for _, font := range []struct{ family, file, weight string }{
+		{"Inter", reading + "fonts/inter.woff2", "100 900"},
+		{"OpenMono", reading + "fonts/openmono-regular.woff2", "400"},
+		{"OpenMono", reading + "fonts/openmono-bold.woff2", "700"},
+	} {
+		fmt.Fprintf(&css, `@font-face { font-family: "%s"; src: url("%s") format("woff2"); font-weight: %s; font-display: swap; }%s`,
+			font.family, dataURL("font/woff2", resource(font.file)), font.weight, "\n")
 	}
 	css.Write(resource(prefix + "vendor/diff2html.min.css"))
 	css.WriteByte('\n')
+	css.Write(resource(reading + "palette.css"))
+	css.WriteByte('\n')
+	css.Write(resource(reading + "layout.css"))
+	css.WriteByte('\n')
 	css.Write(resource(prefix + "report.css"))
 	var notices []string
-	for _, name := range []string{"diff2html-LICENSE.md", "ibm-plex-serif-LICENSE.txt", "ibm-plex-mono-LICENSE.txt"} {
-		notices = append(notices, string(resource(prefix+"vendor/"+name)))
+	for _, path := range []string{
+		prefix + "vendor/diff2html-LICENSE.md",
+		reading + "fonts/inter-LICENSE.txt", reading + "fonts/openmono-LICENSE.txt",
+	} {
+		notices = append(notices, string(resource(path)))
 	}
 	data := document{
 		Title: title, Home: home, ScriptHash: base64.StdEncoding.EncodeToString(hash[:]),
 		CSS: template.CSS(css.String()), JS: template.JS(script),
-		Notices:   template.HTML("<!-- Bundled asset notices\n" + strings.ReplaceAll(strings.Join(notices, "\n"), "--", "&#45;&#45;") + "\n-->"),
-		LogoDark:  template.HTML(resource("assets/logo-dark.svg")),
-		LogoLight: template.HTML(resource("assets/logo-light.svg")),
-		Body:      template.HTML(body),
+		Notices: template.HTML("<!-- Bundled asset notices\n" + strings.ReplaceAll(strings.Join(notices, "\n"), "--", "&#45;&#45;") + "\n-->"),
+		Logo:    template.URL(dataURL("image/png", resource(reading+"logo.png"))),
+		Body:    template.HTML(body),
 	}
-	var out bytes.Buffer
-	err := reportTemplates().ExecuteTemplate(&out, "document", data)
-	return out.Bytes(), err
+	return renderTemplate("document", data)
 }
 
 func dataURL(mime string, data []byte) string {
@@ -73,8 +82,7 @@ func dataURL(mime string, data []byte) string {
 }
 
 var sectionTitles = map[string]string{
-	"article": "Overview", "test-results": "Verification", "metrics": "Measurements",
-	"data":                "Data",
+	"article": "Overview", "data": "Data", "test-results": "Verification", "metrics": "Measurements",
 	"acceptance-criteria": "Acceptance criteria",
 	"image-compare":       "Image comparison", "video-compare": "Video comparison", "audio-compare": "Audio comparison",
 	"diagram": "Diagram", "diagram-compare": "Architecture & flow comparison", "git-diff": "Changed files",
@@ -82,7 +90,7 @@ var sectionTitles = map[string]string{
 }
 
 var sectionOrder = map[string]int{
-	"article": 0, "acceptance-criteria": 1, "test-results": 2, "metrics": 3, "data": 3, "image-compare": 4, "video-compare": 4, "audio-compare": 4,
+	"article": 0, "data": 3, "acceptance-criteria": 1, "test-results": 2, "metrics": 3, "image-compare": 4, "video-compare": 4, "audio-compare": 4,
 	"diagram": 5, "diagram-compare": 5, "git-diff": 6, "file-tree": 7, "worktrees": 8,
 }
 
@@ -464,7 +472,7 @@ var reportTemplates = sync.OnceValue(func() *template.Template {
 			return count
 		},
 		"timeLabel": func(value string) string { return strings.Replace(value[:min(19, len(value))], "T", " ", 1) },
-	}).ParseFS(renderFiles, "templates/*.html"))
+	}).ParseFS(renderFiles, "internal/web/templates/*.html"))
 })
 
 type sourceView struct {
@@ -489,75 +497,4 @@ func renderTemplate(name string, data any) ([]byte, error) {
 	var html bytes.Buffer
 	err := reportTemplates().ExecuteTemplate(&html, name, data)
 	return html.Bytes(), err
-}
-
-type hubEntry struct {
-	metadata
-	Link, Branch, Search string
-	path                 string
-}
-
-func rebuildHub(root string) (string, error) {
-	err := locked(filepath.Join(root, ".publish.lock"), func() error { return refreshHub(root) })
-	return filepath.Join(root, "index.html"), err
-}
-
-func loadReportEntries(root string) ([]hubEntry, error) {
-	dir := filepath.Join(root, "reports")
-	dirs, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	var entries []hubEntry
-	for _, item := range dirs {
-		if !item.IsDir() {
-			continue
-		}
-		path := filepath.Join(dir, item.Name())
-		if _, err := os.Stat(filepath.Join(path, "index.html")); err != nil {
-			continue
-		}
-		content, err := os.ReadFile(filepath.Join(path, "metadata.json"))
-		if err != nil {
-			continue
-		}
-		entry := hubEntry{path: filepath.Join(path, "index.html")}
-		if err := json.Unmarshal(content, &entry.metadata); err != nil {
-			continue
-		}
-		href := url.URL{Path: "reports/" + item.Name() + "/index.html"}
-		entry.Link = href.String()
-		if entry.Title == "" {
-			entry.Title = item.Name()
-		}
-		if entry.Stats.Verdict == "" {
-			entry.Stats.Verdict = "unverified"
-		}
-		if entry.Git != nil && entry.Git.Branch != nil {
-			entry.Branch = *entry.Git.Branch
-		}
-		entry.Search = strings.ToLower(strings.Join(nonempty(entry.Title, entry.Summary, entry.Branch, entry.Stats.Verdict, entry.CreatedAt), " "))
-		entries = append(entries, entry)
-	}
-	sort.SliceStable(entries, func(i, j int) bool { return entries[i].CreatedAt > entries[j].CreatedAt })
-	return entries, nil
-}
-
-func refreshHub(root string) error {
-	entries, err := loadReportEntries(root)
-	if err != nil {
-		return err
-	}
-	body, err := renderTemplate("hub", struct {
-		Entries []hubEntry
-		Version string
-	}{entries, version})
-	if err != nil {
-		return err
-	}
-	html, err := documentHTML("Session Reports", "index.html", body)
-	if err != nil {
-		return err
-	}
-	return replaceFile(filepath.Join(root, "index.html"), html)
 }

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { renderDiff } from "../renderer/diff.ts";
-import { renderMermaid } from "../renderer/mermaid.ts";
-import type { DiffFileEntry, TreeNode } from "../collectors/index.ts";
-import type { SectionType, SessionMeta, TestItem } from "../schema/index.ts";
+import { renderDiff } from "../../internal/web/diff.ts";
+import { renderMermaid } from "../../internal/web/mermaid.ts";
+import type { DiffFileEntry, TreeNode } from "./collectors.ts";
+import type { SectionType, SessionMeta, TestItem } from "./schema.ts";
 
 export const escape = (value: string | number) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
@@ -71,36 +71,30 @@ export function executiveHeader(
     blocked: "Blocked",
     unverified: "Unverified",
   };
-  const chips: string[] = [
-    `<span class="badge verdict-${stats.verdict}">${verdictLabel[stats.verdict]}</span>`,
-  ];
+  const fact = (label: string, value: string) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const facts = [fact("Verdict", `<span class="badge verdict-${stats.verdict}">${verdictLabel[stats.verdict]}</span>`)];
   if (stats.checksPassed + stats.checksFailed + stats.checksSkipped > 0) {
-    const provenance = stats.checksCollected > 0 ? "collected" : "reported";
-    chips.push(
-      `<span class="stat-chip"><strong>Checks</strong> ${stats.checksPassed} passed${stats.checksFailed ? ` · ${stats.checksFailed} failed` : ""}${stats.checksSkipped ? ` · ${stats.checksSkipped} skipped` : ""} <em>(${provenance})</em></span>`,
-    );
+    const provenance = stats.checksCollected > 0 ? "Collected" : "Reported";
+    const failed = stats.checksFailed ? ` · ${stats.checksFailed} failed` : "";
+    const skipped = stats.checksSkipped ? ` · ${stats.checksSkipped} skipped` : "";
+    facts.push(fact("Checks", `${stats.checksPassed} passed${failed}${skipped}<small>${provenance}</small>`));
   }
   if (stats.filesChanged > 0 || stats.untrackedCount > 0) {
-    chips.push(
-      `<span class="stat-chip"><strong>Code</strong> ${stats.filesChanged} changed${stats.untrackedCount ? ` · ${stats.untrackedCount} untracked` : ""} · +${stats.additions} / -${stats.deletions}</span>`,
-    );
+    const untracked = stats.untrackedCount ? ` · ${stats.untrackedCount} untracked` : "";
+    facts.push(fact("Code", `${stats.filesChanged} changed${untracked}<small>+${stats.additions} / -${stats.deletions} lines</small>`));
   }
   if (stats.metricsImproved + stats.metricsRegressed > 0) {
-    chips.push(
-      `<span class="stat-chip"><strong>Metrics</strong> ${stats.metricsImproved} improved · ${stats.metricsRegressed} regressed</span>`,
-    );
+    facts.push(fact("Metrics", `${stats.metricsImproved} improved · ${stats.metricsRegressed} regressed`));
   }
   if (session?.agent || session?.model) {
-    const who = [session.agent, session.model].filter(Boolean).join(" / ");
-    chips.push(`<span class="stat-chip"><strong>Agent</strong> ${escape(who)}</span>`);
+    facts.push(fact("Agent", escape([session.agent, session.model].filter(Boolean).join(" / "))));
   }
   if (session?.durationMs !== undefined) {
-    const seconds = (session.durationMs / 1000).toFixed(1);
-    chips.push(`<span class="stat-chip"><strong>Duration</strong> ${seconds}s</span>`);
+    facts.push(fact("Duration", `${(session.durationMs / 1000).toFixed(1)}s`));
   }
 
   const taskLine = session?.task
-    ? `<p class="session-task"><strong>Task:</strong> ${escape(session.task)}</p>`
+    ? `<p class="session-task"><strong>Task</strong> ${escape(session.task)}</p>`
     : "";
 
   const callouts = [
@@ -108,9 +102,10 @@ export function executiveHeader(
     ...(session?.gaps ?? []).map((text) => `<div class="callout callout-gap"><strong>Gap</strong> ${escape(text)}</div>`),
   ].join("");
 
-  return `<section class="verdict-strip" aria-label="Session impact summary">
-    <div class="verdict-chips">${chips.join("")}</div>
+  return `<section class="verdict-strip" id="overview" aria-labelledby="overview-title">
+    <h2 class="section-title" id="overview-title">Overview</h2>
     ${taskLine}
+    <dl class="report-facts">${facts.join("")}</dl>
     ${callouts ? `<div class="verdict-callouts">${callouts}</div>` : ""}
   </section>`;
 }
@@ -533,7 +528,7 @@ export function metricsTable(items: {
     </tr>`;
   }).join("");
 
-  return `<div class="table-scroll" tabindex="0"><table>
+  return `<div class="table-scroll measurements" tabindex="0"><table>
     <thead><tr><th scope="col">Measurement</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Delta</th><th scope="col">Change</th><th scope="col">Target</th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;

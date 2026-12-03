@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { escape } from "../components/index.ts";
-import type { Manifest, Section } from "../schema/index.ts";
+import { escape } from "./components.ts";
+import type { Manifest, Section } from "./schema.ts";
 
 export function renderResearchData(section: Extract<Section, { type: "data" }>) {
   const headings = section.columns.map(({ label, type, unit }) =>

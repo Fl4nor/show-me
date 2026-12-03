@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -17,7 +17,7 @@ import {
   probeImageDimensions,
   runCheck,
   worktrees,
-} from "../collectors/index.ts";
+} from "./collectors.ts";
 import {
   checkArtifactSchema,
   manifestSchema,
@@ -26,8 +26,8 @@ import {
   sections,
   type SectionType,
   type TestItem,
-} from "../schema/index.ts";
-import type { Report, ResolvedSection } from "../renderer/index.ts";
+} from "./schema.ts";
+import type { Report, ResolvedSection } from "./renderer.ts";
 
 const help = `Usage:
   showme version | showme --version
@@ -63,7 +63,7 @@ const media = {
 };
 
 async function refreshHub(showmeRoot: string) {
-  const { renderHub } = await import("../renderer/index.ts");
+  const { renderHub } = await import("./renderer.ts");
   const reportsRoot = join(showmeRoot, "reports");
   const entries = collectHubReports(reportsRoot);
   const hubPath = join(showmeRoot, "index.html");
@@ -216,7 +216,7 @@ async function collectReport(data: unknown, input: { path: string; source: strin
       }
     }
 
-    const { computeReportStats, renderReport } = await import("../renderer/index.ts");
+    const { computeReportStats, renderReport } = await import("./renderer.ts");
     const stats = computeReportStats(resolved, manifest.session);
     const report: Report = {
       title: manifest.title,
@@ -346,6 +346,7 @@ export async function main(args: string[]) {
     mkdirSync(join(baseDir, "agents"), { recursive: true });
     writeFileSync(join(baseDir, "SKILL.md"), skillMd);
     writeFileSync(join(baseDir, "references", "evidence.md"), skillEvidenceMd);
+    cpSync(new URL("../../skills/show-me/references/reading", import.meta.url), join(baseDir, "references", "reading"), { recursive: true });
     writeFileSync(join(baseDir, "agents", "openai.yaml"), skillAgentYaml);
     console.log(baseDir);
     return;

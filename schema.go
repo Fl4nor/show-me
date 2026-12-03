@@ -17,7 +17,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-//go:embed tests/fixtures/schema.json
+//go:embed internal/manifest/schema.json
 var manifestSchemaJSON []byte
 
 type object map[string]any
