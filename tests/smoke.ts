@@ -9,10 +9,10 @@ try {
   const bin = join(cwd, "Empty path");
   mkdirSync(bin);
   const env = { PATH: bin };
-  assert.match(checked(cwd, [cli, "--version"], env), /^0\.3\.0(?:-rc\.\d+)?$/);
+  assert.match(checked(cwd, [cli, "--version"], env), /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
   const path = checked(cwd, [cli, "render", diagrams, "--portable", "--no-open"], env);
   const html = readFileSync(join(dirname(path), "portable.html"), "utf8");
-  assert.equal((html.match(/class="diagram-canvas"><svg/g) || []).length, 6);
+  assert.equal((html.match(/class="diagram-canvas"[^>]* data-mermaid><svg/g) || []).length, 6);
   assert.match(readFileSync(join(cwd, ".showme", "index.html"), "utf8"), /Six Mermaid diagrams/);
   const skill = checked(cwd, [cli, "install-skill", "--dir", "Skill with spaces"], env);
   assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /showme verify/);

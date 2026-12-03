@@ -13,11 +13,12 @@ let socket: WebSocket | undefined;
 try {
   fixture(cwd);
   writeFileSync(join(cwd, ".showme", "checks.json"), JSON.stringify(checksFixture));
+  const wideDiagram = "flowchart LR\n " + Array.from({ length: 10 }, (_, i) => `N${i}[Pipeline step ${i + 1}]`).join(" --> ");
   writeFileSync(join(cwd, ".showme", "offline.json"), JSON.stringify({
     ...standard,
     sections: [
       ...standard.sections,
-      { type: "diagram-compare", before: { code: "flowchart TD\n A --> B" }, after: { code: "flowchart TD\n A --> C" } },
+      { type: "diagram-compare", before: { code: wideDiagram }, after: { code: "flowchart TD\n A --> C" } },
     ],
   }));
   const output = checked(cwd, [cli, "render", ".showme/offline.json", "--portable"]);
@@ -77,6 +78,7 @@ try {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   ({ sessionId } = await send("Target.attachToTarget", { targetId, flatten: true }));
   await send("Page.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Network.enable");
   await send("Network.emulateNetworkConditions", {
     offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0,
@@ -91,7 +93,7 @@ try {
   await send("Page.navigate", { url: pathToFileURL(portable).href });
   await load;
 
-  const verify = () => {
+  const verify = async () => {
     const find = (selector: string) => document.querySelector(selector) as HTMLElement;
     const expect = (condition: unknown, name: string) => { if (!condition) throw Error(name); };
     const set = (selector: string, value: string, event = "change") => {
@@ -103,13 +105,51 @@ try {
     expect(!navigator.onLine, "browser should be offline");
     expect(!find("[data-theme-picker]").closest("label")!.hidden, "CSP permits the report script");
     expect((find(".media-compare img") as HTMLImageElement).naturalWidth > 0, "portable image decodes");
-    expect(find(".diagram-canvas svg"), "rendered diagram exists");
+    const mainWidth = () => find("#report").clientWidth;
+    const contents = find(".sections > details") as HTMLDetailsElement;
+    const context = find(".context > details") as HTMLDetailsElement;
+    const expandedWidth = mainWidth();
+    find(".sections summary").click();
+    const withContentsCollapsed = mainWidth();
+    expect(!contents.open && withContentsCollapsed > expandedWidth, "collapsing Contents frees space");
+    find(".context summary").click();
+    expect(!context.open && mainWidth() > withContentsCollapsed, "collapsing Report details independently frees space");
+    find(".sections summary").click();
+    find(".context summary").click();
+    expect(contents.open && context.open && mainWidth() === expandedWidth, "both panels reopen");
+
+    const canvas = find(".diagram-canvas");
+    const svg = canvas.querySelector("svg")!;
+    const node = svg.querySelector(".node rect")!;
+    const lightFill = getComputedStyle(node).fill;
+    expect(canvas.scrollWidth > canvas.clientWidth, "wide Mermaid diagram scrolls at native size");
+    expect(Math.abs(svg.getBoundingClientRect().width - Number(svg.getAttribute("width"))) < 1, "default zoom preserves SVG width");
     set("[data-theme-picker]", "dark");
     expect(document.documentElement.dataset.theme === "dark", "theme picker");
+    expect(getComputedStyle(node).fill !== lightFill && getComputedStyle(node).stroke !== "none", "diagram palette follows the report theme");
+    const fit = find("[data-fit-width]");
+    fit.click();
+    expect(fit.getAttribute("aria-pressed") === "true" && canvas.scrollWidth === canvas.clientWidth, "fit width displays the full graph");
+    set("[data-diagram-zoom]", "150", "input");
+    expect(fit.getAttribute("aria-pressed") === "false" && svg.getBoundingClientRect().width > Number(svg.getAttribute("width")), "zoom restores manual sizing");
     set('[data-kind="image"] [data-image-mode]', "overlay");
     expect(find('[data-kind="image"] .pair').dataset.mode === "overlay", "image overlay");
     set("[data-diagram-mode]", "before");
     expect(find(".diagram-pair").dataset.view === "before", "diagram comparison");
+    const diagram = find("[data-diagram-wrap]");
+    const fullscreen = find("[data-diagram-wrap] [data-fullscreen]");
+    const toggleFullscreen = async () => {
+      const changed = new Promise((done) => diagram.addEventListener("fullscreenchange", done, { once: true }));
+      fullscreen.click();
+      await changed;
+    };
+    const zoomedWidth = svg.getBoundingClientRect().width;
+    await toggleFullscreen();
+    expect(document.fullscreenElement === diagram && fullscreen.textContent === "Exit fullscreen", "diagram enters fullscreen");
+    expect(getComputedStyle(fullscreen.parentElement!).position === "sticky", "fullscreen controls stay visible");
+    expect(svg.getBoundingClientRect().width === zoomedWidth, "fullscreen preserves the selected zoom");
+    await toggleFullscreen();
+    expect(!document.fullscreenElement && fullscreen.textContent === "Fullscreen", "diagram exits fullscreen");
     set("[data-diff-global-layout]", "unified");
     expect(!find('[data-diff-view="unified"]').hidden && find('[data-diff-view="split"]').hidden, "diff layout");
     set("[data-diff-filter]", "no matching file", "input");
@@ -118,8 +158,19 @@ try {
     expect(!find('[data-tree] [role="status"]').hidden, "file tree search");
     return "OK";
   };
-  const evaluated = await send("Runtime.evaluate", { expression: `(${verify.toString()})()`, returnByValue: true });
+  const evaluated = await send("Runtime.evaluate", {
+    expression: `(${verify.toString()})()`, returnByValue: true, awaitPromise: true, userGesture: true,
+  });
   assert.equal(evaluated.result.value, "OK", JSON.stringify(evaluated.exceptionDetails));
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 900, deviceScaleFactor: 1, mobile: false });
+  const mobile = await send("Runtime.evaluate", {
+    expression: `[...document.querySelectorAll("aside > details")].every((panel) => {
+      panel.open = false;
+      return getComputedStyle(panel.firstElementChild).writingMode === "horizontal-tb";
+    }) && document.documentElement.scrollWidth === document.documentElement.clientWidth`,
+    returnByValue: true,
+  });
+  assert.equal(mobile.result.value, true, "collapsed mobile panels stay horizontal without overflow");
   assert.ok([...external].every((id) => blocked.has(id)), "CSP blocks every external request");
   console.log("Portable report and controls passed in offline Chromium");
 } finally {

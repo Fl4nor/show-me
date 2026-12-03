@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Collapse Contents and Report details independently to give the report more room.
+- Improve Mermaid diagram contrast in light and dark themes. Wide diagrams keep readable labels at the default zoom and can fit to the panel on demand.
+- Keep diagram controls visible in fullscreen and preserve the selected zoom.
+
 ## 0.3.0
 
 - Ship standalone Go executables for Linux, macOS, and Windows on x64 and ARM64.

@@ -200,10 +200,11 @@ export function diagramBlock(
     <div class="toolbar" data-enhance hidden>
       <span class="badge badge-neutral">${escape(kindLabel)}</span>
       <label>Zoom <input data-diagram-zoom type="range" min="50" max="250" value="100" step="10"></label>
+      <button type="button" data-fit-width aria-pressed="false">Fit width</button>
       <button type="button" data-fullscreen hidden>Fullscreen</button>
     </div>
     <figure class="diagram-frame">
-      <div class="diagram-canvas">${svg}</div>
+      <div class="diagram-canvas" role="region" aria-label="Diagram" tabindex="0"${format === "mermaid" ? " data-mermaid" : ""}>${svg}</div>
       ${note ? `<figcaption>${escape(note)}</figcaption>` : ""}
     </figure>
     ${format === "mermaid" ? `<details class="diagram-source"><summary>Mermaid source</summary><pre><code>${escape(sourceText)}</code></pre></details>` : ""}
@@ -224,7 +225,7 @@ export function diagramCompareBlock(
     const svg = renderDiagramGraphic(format, sourceText);
     return `<figure class="diagram-panel">
       <figcaption><strong>${label}</strong>${note ? `<p>${escape(note)}</p>` : ""}</figcaption>
-      <div class="diagram-canvas">${svg}</div>
+      <div class="diagram-canvas" role="region" aria-label="${label} diagram" tabindex="0"${format === "mermaid" ? " data-mermaid" : ""}>${svg}</div>
       ${format === "mermaid" ? `<details class="diagram-source"><summary>Source</summary><pre><code>${escape(sourceText)}</code></pre></details>` : ""}
     </figure>`;
   }).join("");
@@ -236,6 +237,7 @@ export function diagramCompareBlock(
         <option value="side">Side by side</option><option value="before">Before only</option><option value="after">After only</option>
       </select></label>` : ""}
       <label>Zoom <input data-diagram-zoom type="range" min="50" max="250" value="100" step="10"></label>
+      <button type="button" data-fit-width aria-pressed="false">Fit width</button>
       <button type="button" data-fullscreen hidden>Fullscreen</button>
     </div>
     <div class="diagram-pair" data-view="side">${panels}</div>

@@ -193,7 +193,16 @@
       if (pair) pair.dataset.view = mode.value;
     });
     const zoom = wrap.querySelector("[data-diagram-zoom]");
-    zoom?.addEventListener("input", () => wrap.style.setProperty("--diagram-zoom", zoom.value + "%"));
+    const fit = wrap.querySelector("[data-fit-width]");
+    function setFit(enabled) {
+      wrap.toggleAttribute("data-diagram-fit", enabled);
+      fit?.setAttribute("aria-pressed", String(enabled));
+    }
+    fit?.addEventListener("click", () => setFit(!wrap.hasAttribute("data-diagram-fit")));
+    zoom?.addEventListener("input", () => {
+      setFit(false);
+      wrap.style.setProperty("--diagram-zoom", zoom.value + "%");
+    });
     const fullscreen = wrap.querySelector("[data-fullscreen]");
     if (fullscreen && document.fullscreenEnabled) {
       fullscreen.hidden = false;

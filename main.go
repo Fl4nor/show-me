@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-var version = "0.3.0"
+var version = "0.4.0"
 
 //go:embed tests/fixtures/help.txt tests/fixtures/sections/*.txt skills/show-me
 var cliFiles embed.FS

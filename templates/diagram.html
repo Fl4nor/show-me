@@ -1,7 +1,7 @@
 {{define "diagram"}}{{$side := index .Diagrams 0}}<div class="diagram-wrap" data-diagram-wrap>
     {{template "diagram-tools" .}}
     <figure class="diagram-frame">
-      <div class="diagram-canvas">{{$side.SVG}}</div>
+      <div class="diagram-canvas" role="region" aria-label="Diagram" tabindex="0"{{if eq $side.Format "mermaid"}} data-mermaid{{end}}>{{$side.SVG}}</div>
       {{with $side.Note}}<figcaption>{{.}}</figcaption>{{end}}
     </figure>
     {{if eq $side.Format "mermaid"}}<details class="diagram-source"><summary>Mermaid source</summary><pre><code>{{$side.Source}}</code></pre></details>{{end}}
@@ -11,7 +11,7 @@
     {{template "diagram-tools" .}}
     <div class="diagram-pair" data-view="side">{{range .Diagrams}}{{if and .Source .Format}}<figure class="diagram-panel">
       <figcaption><strong>{{.Label}}</strong>{{with .Note}}<p>{{.}}</p>{{end}}</figcaption>
-      <div class="diagram-canvas">{{.SVG}}</div>
+      <div class="diagram-canvas" role="region" aria-label="{{.Label}} diagram" tabindex="0"{{if eq .Format "mermaid"}} data-mermaid{{end}}>{{.SVG}}</div>
       {{if eq .Format "mermaid"}}<details class="diagram-source"><summary>Source</summary><pre><code>{{.Source}}</code></pre></details>{{end}}
     </figure>{{else}}<figure class="diagram-panel"><figcaption><strong>{{.Label}}</strong><p>{{none "Diagram unavailable." .Note}}</p></figcaption></figure>{{end}}{{end}}</div>
   </div>{{end}}
@@ -22,5 +22,6 @@
         <option value="side">Side by side</option><option value="before">Before only</option><option value="after">After only</option>
       </select></label>{{end}}
       <label>Zoom <input data-diagram-zoom type="range" min="50" max="250" value="100" step="10"></label>
+      <button type="button" data-fit-width aria-pressed="false">Fit width</button>
       <button type="button" data-fullscreen hidden>Fullscreen</button>
     </div>{{end}}

@@ -51,7 +51,7 @@ cp "$TEST_FIXTURE/$version/${"$"}{url##*/}" "$4"
   assert.match(checked(cwd, install, env), new RegExp(asset.replaceAll(".", "\\.")));
   const showme = join(installation, "showme");
   const version = checked(cwd, [showme, "--version"], env);
-  assert.match(version, /^0\.3\.0/);
+  assert.match(version, /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
 
   entry(reports, "index.html", "old report");
   entry(skill, "SKILL.md", "installed skill");

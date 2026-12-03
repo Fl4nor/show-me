@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ["v0.3.0-rc.*", "v0.3.0"]
+    tags: ["v0.3.0-rc.*", "v0.3.0", "v0.4.0"]
 
 jobs:
   build:
@@ -36,7 +36,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ contains(github.ref_name, '-rc.') }}
-          make_latest: ${{ github.ref_name == 'v0.3.0' }}
+          make_latest: ${{ github.ref_name == 'v0.3.0' || github.ref_name == 'v0.4.0' }}
           body: |
             Standalone Show Me archives for Linux, macOS and Windows.
             See [the changelog](https://github.com/Fl4nor/show-me/blob/${{ github.ref_name }}/CHANGELOG.md) for details.

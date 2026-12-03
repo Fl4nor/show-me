@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 
 def normalize(text):
     text = re.sub(r"\d{4}-\d{2}-\d{2}[T ]\d\d:\d\d:\d\d(?:\.\d+Z)?", "<timestamp>", text)
-    text = re.sub(r"\b0\.[23]\.0(?:-rc\.\d+)?\b", "<version>", text)
+    text = re.sub(r"\b0\.[234]\.0(?:-rc\.\d+)?\b", "<version>", text)
     text = re.sub(r"\bExited (\d+) in \d+ms\b", r"Exited \1 in <duration>", text)
     return re.sub(r"(?<= · )\d+ms\b", "<duration>", text)
 

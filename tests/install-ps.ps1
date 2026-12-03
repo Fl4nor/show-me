@@ -31,7 +31,7 @@ try {
   Push-Location $Root
   & $Installer
   $Version = & $Executable --version
-  if ($LASTEXITCODE -ne 0 -or $Version -notmatch '^0\.3\.0') { throw "Installed executable failed" }
+  if ($LASTEXITCODE -ne 0 -or $Version -notmatch '^\d+\.\d+\.\d+(?:-rc\.\d+)?$') { throw "Installed executable failed" }
 
   foreach ($Directory in @(".showme", ".agents/skills/show-me")) {
     New-Item -ItemType Directory -Force -Path $Directory | Out-Null
