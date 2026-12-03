@@ -24,28 +24,39 @@ Try the [session review example](examples/session-review/report.yaml):
 showme render examples/session-review/report.yaml --open
 ```
 
-## Setup
+## Installation
 
-The installers download a standalone executable for your platform and verify its SHA-256 checksum. Set `SHOWME_VERSION=v0.3.0-rc.1` to install the Go preview. Leave `SHOWME_VERSION` unset to install the latest stable release.
+The installers download the latest stable release and verify the archive's SHA-256 checksum. Standalone binaries are available for Linux, macOS, and Windows on x64 and ARM64. Set `SHOWME_VERSION` to a release tag, such as `v0.4.0`, to install a specific version.
 
-macOS, Linux, and Windows (Git Bash):
+### macOS, Linux, and Windows (Git Bash)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Fl4nor/show-me/main/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-showme skill install codex
 ```
 
-Windows (PowerShell):
+For a fresh install, the default directory is `$HOME/.local/bin`. If it is missing from your PATH, run `export PATH="$HOME/.local/bin:$PATH"` and add it to your shell startup file. On upgrades, the shell installer can reuse a writable user-local install already on your PATH.
+
+### Windows (PowerShell)
 
 ```powershell
 irm https://raw.githubusercontent.com/Fl4nor/show-me/main/install.ps1 | iex
+```
+
+PowerShell installs to `%USERPROFILE%\.local\bin` by default and adds the install directory to your user and current session PATH. Both installers accept `SHOWME_INSTALL_DIR` to override the destination.
+
+Run `showme --version` to confirm which version your shell uses. Git commands require Git, and `verify` uses the system shell. See the [build workflow](.github/workflows/build.yml) for source build steps.
+
+### Agent skills
+
+Install the bundled skill for your agent. This example uses Codex.
+
+```sh
 showme skill install codex
 ```
 
-Installed copies require Git for Git commands and the system shell for `verify`. See the [build workflow](.github/workflows/build.yml) for source build steps.
+Supported agents are `claude`, `codex`, `opencode`, `cursor`, `gemini`, and `copilot`. Add `--project` to install in the current project, or use `showme install-skill --dir <path>` for a custom location.
 
-Rerun the installer to update the CLI and any existing user-level Show Me skills in the supported agents' default directories. For a project skill, rerun `showme skill install <agent> --project` from the project directory.
+Rerun the installer to update the CLI and refresh existing user-level Show Me skills in the supported agents' default directories. To refresh a project or custom install, rerun the skill command you used to install it.
 
 ## Usage
 
@@ -63,8 +74,7 @@ showme hub
 
 - `showme render` uses the canonical `session` layout by default (`template: custom` keeps custom order).
 - `showme help <section-type>` and `showme schema` print manifest fields.
-- `showme version` or `showme --version` prints the installed version.
-- `showme skill install claude` installs the bundled skill for Claude Code. Use `codex`, `opencode`, `cursor`, `gemini`, or `copilot` to target a different agent. Add `--project` to install in the current project. Use `showme install-skill --dir <path>` for a custom location.
+- Reports render Mermaid offline. Use **Fit width** for wide diagrams, adjust the zoom, or switch to fullscreen. Collapse **Contents** or **Report details** independently to make more room.
 - Output goes to `.showme/reports/` and updates `.showme/index.html`.
 
 ## Sponsor
