@@ -118,6 +118,8 @@ func run(argv []string) error {
 		a, err = flags(rest, false, "no-open", "")
 	case "install-skill":
 		a, err = flags(rest, false, "project", "dir")
+	case "skill":
+		a, err = flags(rest, true, "project", "")
 	case "verify":
 		a, err = flags(rest, false, common+" append", "cmd name out")
 	case "render":
@@ -149,7 +151,35 @@ func run(argv []string) error {
 		}
 		printReport(output, open)
 		return nil
-	case "install-skill":
+	case "skill", "install-skill":
+		directory := ".agents"
+		if command == "skill" {
+			const usage = "Usage: showme skill install <claude|codex|opencode|cursor|gemini|copilot> [--project]"
+			if len(a.pos) != 2 || a.pos[0] != "install" {
+				return errors.New(usage)
+			}
+			switch a.pos[1] {
+			case "claude":
+				directory = ".claude"
+			case "codex":
+			case "opencode":
+				directory = ".opencode"
+				if !a.has("project") {
+					directory = filepath.Join(".config", "opencode")
+				}
+			case "cursor":
+				directory = ".cursor"
+			case "gemini":
+				directory = ".gemini"
+			case "copilot":
+				directory = ".copilot"
+				if a.has("project") {
+					directory = ".github"
+				}
+			default:
+				return fmt.Errorf("Unknown skill agent %q. %s", a.pos[1], usage)
+			}
+		}
 		base := a.flags["dir"]
 		if base != "" {
 			base = resolve(cwd, base)
@@ -161,7 +191,7 @@ func run(argv []string) error {
 					return err
 				}
 			}
-			base = filepath.Join(base, ".agents", "skills", "show-me")
+			base = filepath.Join(base, directory, "skills", "show-me")
 		}
 		for _, name := range []string{"SKILL.md", "references/evidence.md", "agents/openai.yaml"} {
 			content, err := cliFiles.ReadFile("skills/show-me/" + name)

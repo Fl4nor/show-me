@@ -2,7 +2,8 @@ $ErrorActionPreference = "Stop"
 
 $Repo = if ($env:SHOWME_REPO) { $env:SHOWME_REPO } else { "Fl4nor/show-me" }
 $Version = if ($env:SHOWME_VERSION) { $env:SHOWME_VERSION } else { "latest" }
-$InstallDir = if ($env:SHOWME_INSTALL_DIR) { $env:SHOWME_INSTALL_DIR } else { Join-Path $HOME ".local\bin" }
+$UserHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+$InstallDir = if ($env:SHOWME_INSTALL_DIR) { $env:SHOWME_INSTALL_DIR } else { Join-Path $UserHome ".local\bin" }
 
 if ($PSVersionTable.PSVersion.Major -lt 6) {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
@@ -106,8 +107,25 @@ try {
     $env:Path = if ($env:Path) { "$env:Path;$InstallDir" } else { $InstallDir }
   }
 
-  Write-Host "Installed showme to $TargetPath"
-  Write-Host "Run 'showme install-skill' to install the agent skill."
+  $InstalledVersion = & $TargetPath --version
+  if ($LASTEXITCODE -ne 0) { throw "Could not run $TargetPath" }
+  Write-Host "Installed showme $InstalledVersion to $TargetPath"
+  $HasSkill = $false
+  foreach ($SkillsDir in @(".agents", ".claude", ".config/opencode", ".cursor", ".gemini", ".copilot")) {
+    $SkillDir = Join-Path $UserHome "$SkillsDir/skills/show-me"
+    if (Test-Path -LiteralPath (Join-Path $SkillDir "SKILL.md") -PathType Leaf) {
+      & $TargetPath install-skill --dir $SkillDir
+      if ($LASTEXITCODE -ne 0) { throw "Could not refresh $SkillDir" }
+      $HasSkill = $true
+    }
+  }
+  if (-not $HasSkill) {
+    Write-Host "Run 'showme skill install <agent>' to install the agent skill (see 'showme --help')."
+  }
+  $Selected = Get-Command showme -ErrorAction SilentlyContinue
+  if ($Selected -and $Selected.Path -ne [IO.Path]::GetFullPath($TargetPath)) {
+    Write-Warning "Your shell selects $($Selected.Definition). Use $TargetPath or adjust your PATH."
+  }
 } finally {
   Remove-Item -Path $TmpDir -Recurse -Force -ErrorAction SilentlyContinue
 }

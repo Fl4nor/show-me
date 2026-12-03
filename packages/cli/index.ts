@@ -40,6 +40,7 @@ const help = `Usage:
   showme tree [directory] [--depth 3] [--portable] [--no-open]
   showme worktrees [--portable] [--no-open]
   showme hub [--no-open]
+  showme skill install <claude|codex|opencode|cursor|gemini|copilot> [--project]
   showme install-skill [--project] [--dir <path>]
   showme help <section-type>
   showme schema
@@ -302,16 +303,31 @@ export async function main(args: string[]) {
     return;
   }
 
-  if (command === "install-skill") {
-    const { values } = parseArgs({
+  if (command === "skill" || command === "install-skill") {
+    const { values, positionals } = parseArgs({
       args: rest,
+      allowPositionals: command === "skill",
       options: { project: { type: "boolean" }, dir: { type: "string" } },
     });
+    let directory = ".agents";
+    if (command === "skill") {
+      const usage = "Usage: showme skill install <claude|codex|opencode|cursor|gemini|copilot> [--project]";
+      if (positionals.length !== 2 || positionals[0] !== "install" || values.dir !== undefined) throw new Error(usage);
+      const directories = {
+        claude: ".claude",
+        codex: ".agents",
+        opencode: values.project ? ".opencode" : join(".config", "opencode"),
+        cursor: ".cursor",
+        gemini: ".gemini",
+        copilot: values.project ? ".github" : ".copilot",
+      };
+      const agent = positionals[1] as keyof typeof directories;
+      if (!Object.hasOwn(directories, agent)) throw new Error(`Unknown skill agent ${JSON.stringify(agent)}. ${usage}`);
+      directory = directories[agent];
+    }
     const baseDir = values.dir
       ? resolve(cwd, values.dir)
-      : values.project
-        ? join(cwd, ".agents", "skills", "show-me")
-        : join(homedir(), ".agents", "skills", "show-me");
+      : join(values.project ? cwd : homedir(), directory, "skills", "show-me");
     mkdirSync(join(baseDir, "references"), { recursive: true });
     mkdirSync(join(baseDir, "agents"), { recursive: true });
     writeFileSync(join(baseDir, "SKILL.md"), skillMd);

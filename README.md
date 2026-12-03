@@ -33,17 +33,19 @@ macOS, Linux, and Windows (Git Bash):
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Fl4nor/show-me/main/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-showme install-skill
+showme skill install codex
 ```
 
 Windows (PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/Fl4nor/show-me/main/install.ps1 | iex
-showme install-skill
+showme skill install codex
 ```
 
 Installed copies require Git for Git commands and the system shell for `verify`. See the [build workflow](.github/workflows/build.yml) for source build steps.
+
+Rerun the installer to update the CLI and any existing user-level Show Me skills in the supported agents' default directories. For a project skill, rerun `showme skill install <agent> --project` from the project directory.
 
 ## Usage
 
@@ -62,6 +64,7 @@ showme hub
 - `showme render` uses the canonical `session` layout by default (`template: custom` keeps custom order).
 - `showme help <section-type>` and `showme schema` print manifest fields.
 - `showme version` or `showme --version` prints the installed version.
+- `showme skill install claude` installs the bundled skill for Claude Code. Use `codex`, `opencode`, `cursor`, `gemini`, or `copilot` to target a different agent. Add `--project` to install in the current project. Use `showme install-skill --dir <path>` for a custom location.
 - Output goes to `.showme/reports/` and updates `.showme/index.html`.
 
 ## Sponsor

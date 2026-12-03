@@ -55,6 +55,8 @@ cp "$TEST_FIXTURE/$version/${"$"}{url##*/}" "$4"
 
   entry(reports, "index.html", "old report");
   entry(skill, "SKILL.md", "installed skill");
+  const claudeSkill = join(cwd, ".claude", "skills", "show-me");
+  entry(claudeSkill, "SKILL.md", "old Claude skill");
   const previous = join(bin, "showme");
   writeFileSync(previous, "#!/bin/sh\necho 0.2.0\n", { mode: 0o755 });
   const upgradeEnv = { PATH: bin, HOME: cwd, TEST_FIXTURE: fixture };
@@ -63,6 +65,7 @@ cp "$TEST_FIXTURE/$version/${"$"}{url##*/}" "$4"
   assert.ok(checked(cwd, install, upgradeEnv).includes(`Installed showme ${version} to ${previous}`));
   assert.equal(checked(cwd, pathVersion, upgradeEnv), version);
   assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /showme verify/);
+  assert.match(readFileSync(join(claudeSkill, "SKILL.md"), "utf8"), /showme verify/);
   entry(skill, "SKILL.md", "installed skill");
   entry(join(installation, ".showme-bun"), "bin.js", "old Bun bundle");
   entry(cwd, "launcher", "#!/bin/sh\nexit 99\n");

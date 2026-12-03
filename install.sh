@@ -126,10 +126,16 @@ fi
 INSTALLED="${INSTALL_DIR}/${BIN_NAME}"
 INSTALLED_VERSION="$("$INSTALLED" --version)"
 echo "Installed showme ${INSTALLED_VERSION} to ${INSTALLED}"
-if [ -f "$HOME/.agents/skills/show-me/SKILL.md" ]; then
-  "$INSTALLED" install-skill
-else
-  echo "Run 'showme install-skill' to install the agent skill."
+HAS_SKILL=false
+for SKILLS_DIR in .agents .claude .config/opencode .cursor .gemini .copilot; do
+  SKILL_DIR="$HOME/$SKILLS_DIR/skills/show-me"
+  if [ -f "$SKILL_DIR/SKILL.md" ]; then
+    "$INSTALLED" install-skill --dir "$SKILL_DIR"
+    HAS_SKILL=true
+  fi
+done
+if [ "$HAS_SKILL" = false ]; then
+  echo "Run 'showme skill install <agent>' to install the agent skill (see 'showme --help')."
 fi
 CURRENT="$(command -v showme || true)"
 if [ -z "$CURRENT" ]; then

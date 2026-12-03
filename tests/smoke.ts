@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { checked, diagrams, temp } from "./fixtures.ts";
+import { checked, diagrams, exec, temp } from "./fixtures.ts";
 
 const cli = resolve(process.argv[2] ?? "dist/showme");
 const cwd = temp();
@@ -18,6 +18,18 @@ try {
   assert.match(readFileSync(join(cwd, ".showme", "index.html"), "utf8"), /Six Mermaid diagrams/);
   const skill = checked(cwd, [cli, "install-skill", "--dir", "Skill with spaces"], env);
   assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /showme verify/);
+  for (const [agent, directory] of Object.entries({ claude: ".claude", codex: ".agents", opencode: ".opencode", cursor: ".cursor", gemini: ".gemini", copilot: ".github" })) {
+    const target = checked(cwd, [cli, "skill", "install", agent, "--project"], env);
+    assert.equal(target, join(cwd, directory, "skills", "show-me"));
+    assert.match(readFileSync(join(target, "SKILL.md"), "utf8"), /showme verify/);
+  }
+  const home = join(cwd, "home");
+  const userSkill = checked(cwd, [cli, "skill", "install", "opencode"], { ...env, HOME: home, USERPROFILE: home });
+  assert.equal(userSkill, join(home, ".config", "opencode", "skills", "show-me"));
+  assert.match(readFileSync(join(userSkill, "references", "evidence.md"), "utf8"), /evidence/i);
+  const invalid = exec(cwd, [cli, "skill", "install", "unknown"], env);
+  assert.equal(invalid.exitCode, 1);
+  assert.match(invalid.stderr.toString(), /Unknown skill agent/);
   const artifact = checked(cwd, [cli, "verify", "--cmd", 'echo "quoted value" && echo ERR >&2 && exit 7', "--out", "my checks.json"]);
   const check = JSON.parse(readFileSync(artifact, "utf8")).checks[0];
   assert.equal(check.exitCode, 7);
