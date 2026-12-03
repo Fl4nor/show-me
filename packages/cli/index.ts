@@ -30,6 +30,7 @@ import {
 import type { Report, ResolvedSection } from "../renderer/index.ts";
 
 const help = `Usage:
+  showme version | showme --version
   showme render <report.yaml|report.json> [--open] [--no-open] [--portable]
   showme verify --cmd <command> [--name <label>] [--out <checks.json>] [--append] [--no-open]
   showme diff [--base HEAD] [--layout unified|split] [--untracked] [--portable] [--no-open]
@@ -271,7 +272,7 @@ export async function main(args: string[]) {
     console.log(help);
     return;
   }
-  if (command === "--version") {
+  if (command === "version" || command === "--version") {
     console.log("0.2.0");
     return;
   }

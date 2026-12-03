@@ -43,6 +43,21 @@ if [ "$OS" = "windows" ]; then
 fi
 
 BIN_NAME="showme${EXT}"
+if [ -z "${SHOWME_INSTALL_DIR:-}" ]; then
+  CURRENT="$(command -v showme || true)"
+  case "$CURRENT" in
+    "$HOME"/*/"$BIN_NAME"|"$HOME"/*/showme)
+      CURRENT_DIR="$(cd "${CURRENT%/*}" && pwd -P)"
+      case "$CURRENT_DIR" in
+        "$(cd "$HOME" && pwd -P)"/*)
+          if [ ! -L "$CURRENT" ] && [ -f "$CURRENT" ] && [ -w "$CURRENT_DIR" ]; then
+            INSTALL_DIR="$CURRENT_DIR"
+          fi
+          ;;
+      esac
+      ;;
+  esac
+fi
 LEGACY_ASSET="showme-${OS}-${ARCH}"
 ASSET="${LEGACY_ASSET}.${ARCHIVE_EXT}"
 if [ "$VERSION" = "latest" ]; then
@@ -108,9 +123,17 @@ if [ "$OS" = "windows" ]; then
   rm -f "${INSTALL_DIR}/showme" "${INSTALL_DIR}/showme.cmd"
 fi
 
-echo "Installed showme to ${INSTALL_DIR}/${BIN_NAME}"
-echo "Run 'showme install-skill' to install the agent skill."
-case ":${PATH}:" in
-  *":${INSTALL_DIR}:"*) ;;
-  *) echo "Add ${INSTALL_DIR} to your PATH." ;;
-esac
+INSTALLED="${INSTALL_DIR}/${BIN_NAME}"
+INSTALLED_VERSION="$("$INSTALLED" --version)"
+echo "Installed showme ${INSTALLED_VERSION} to ${INSTALLED}"
+if [ -f "$HOME/.agents/skills/show-me/SKILL.md" ]; then
+  "$INSTALLED" install-skill
+else
+  echo "Run 'showme install-skill' to install the agent skill."
+fi
+CURRENT="$(command -v showme || true)"
+if [ -z "$CURRENT" ]; then
+  echo "Add ${INSTALL_DIR} to your PATH."
+elif [ ! "$CURRENT" -ef "$INSTALLED" ]; then
+  echo "Your PATH selects ${CURRENT}. Put ${INSTALL_DIR} before its directory on your PATH." >&2
+fi

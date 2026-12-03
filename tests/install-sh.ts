@@ -44,7 +44,7 @@ case "$url" in
 esac
 cp "$TEST_FIXTURE/$version/${"$"}{url##*/}" "$4"
 `, { mode: 0o755 });
-  const env = { PATH: bin, SHOWME_INSTALL_DIR: installation, TEST_FIXTURE: fixture };
+  const env = { PATH: bin, HOME: join(cwd, "empty home"), SHOWME_INSTALL_DIR: installation, TEST_FIXTURE: fixture };
   const install = ["sh", installer];
   fixtureRelease("latest", asset, archive);
   fixtureRelease("v0.3.0-rc.1", asset, archive);
@@ -54,6 +54,15 @@ cp "$TEST_FIXTURE/$version/${"$"}{url##*/}" "$4"
   assert.match(version, /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
 
   entry(reports, "index.html", "old report");
+  entry(skill, "SKILL.md", "installed skill");
+  const previous = join(bin, "showme");
+  writeFileSync(previous, "#!/bin/sh\necho 0.2.0\n", { mode: 0o755 });
+  const upgradeEnv = { PATH: bin, HOME: cwd, TEST_FIXTURE: fixture };
+  const pathVersion = ["sh", "-c", "showme --version"];
+  assert.equal(checked(cwd, pathVersion, upgradeEnv), "0.2.0");
+  assert.ok(checked(cwd, install, upgradeEnv).includes(`Installed showme ${version} to ${previous}`));
+  assert.equal(checked(cwd, pathVersion, upgradeEnv), version);
+  assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /showme verify/);
   entry(skill, "SKILL.md", "installed skill");
   entry(join(installation, ".showme-bun"), "bin.js", "old Bun bundle");
   entry(cwd, "launcher", "#!/bin/sh\nexit 99\n");

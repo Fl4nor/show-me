@@ -1,4 +1,5 @@
 Usage:
+  showme version | showme --version
   showme render <report.yaml|report.json> [--open] [--no-open] [--portable]
   showme verify --cmd <command> [--name <label>] [--out <checks.json>] [--append] [--no-open]
   showme diff [--base HEAD] [--layout unified|split] [--untracked] [--portable] [--no-open]

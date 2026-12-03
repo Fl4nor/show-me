@@ -61,6 +61,7 @@ showme hub
 
 - `showme render` uses the canonical `session` layout by default (`template: custom` keeps custom order).
 - `showme help <section-type>` and `showme schema` print manifest fields.
+- `showme version` or `showme --version` prints the installed version.
 - Output goes to `.showme/reports/` and updates `.showme/index.html`.
 
 ## Sponsor

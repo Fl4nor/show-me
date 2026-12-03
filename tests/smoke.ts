@@ -9,7 +9,9 @@ try {
   const bin = join(cwd, "Empty path");
   mkdirSync(bin);
   const env = { PATH: bin };
-  assert.match(checked(cwd, [cli, "--version"], env), /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
+  const version = checked(cwd, [cli, "--version"], env);
+  assert.match(version, /^\d+\.\d+\.\d+(?:-rc\.\d+)?$/);
+  assert.equal(checked(cwd, [cli, "version"], env), version);
   const path = checked(cwd, [cli, "render", diagrams, "--portable", "--no-open"], env);
   const html = readFileSync(join(dirname(path), "portable.html"), "utf8");
   assert.equal((html.match(/class="diagram-canvas"[^>]* data-mermaid><svg/g) || []).length, 6);

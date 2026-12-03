@@ -88,7 +88,7 @@ func run(argv []string) error {
 		}
 	}
 	switch command {
-	case "--version":
+	case "version", "--version":
 		fmt.Println(version)
 		return nil
 	case "schema":
