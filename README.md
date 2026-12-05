@@ -39,17 +39,7 @@ irm https://raw.githubusercontent.com/Flanor-Studio/show-me/main/install.ps1 | i
 
 Run `showme update` to upgrade. On Linux or macOS, add `~/.local/bin` to your PATH if your shell can’t find `showme`.
 
-## Try it
-
-Ask your agent to use the installed skill:
-
-```text
-Use the show-me skill to review this session.
-```
-
-The agent generates an HTML report of the session. Reports are saved in `.showme/reports/`; run `showme browse` to reopen them.
-
-## Agent skill
+### Agent skill
 
 Give your agent the repository link and ask it to install Show Me and its skill:
 
@@ -68,5 +58,16 @@ showme skill install codex
 ```
 
 Run `showme help skill` for other supported agents and project-local installs.
+
+
+## Try it
+
+Ask your agent to use the installed skill:
+
+```text
+Use the show-me skill to review this session.
+```
+
+The agent generates an HTML report of the session. Reports are saved in `.showme/reports/`; run `showme browse` to reopen them.
 
 [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
