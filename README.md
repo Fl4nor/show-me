@@ -9,8 +9,8 @@
     <a href="https://github.com/Flanor-Studio/show-me/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Flanor-Studio/show-me?logo=github"></a>
     <a href="https://github.com/Flanor-Studio/show-me/actions/workflows/ci.yml"><img alt="CI build status" src="https://github.com/Flanor-Studio/show-me/actions/workflows/ci.yml/badge.svg"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
-    <a href="#agent-skill"><img alt="OpenCode skill available" src="https://img.shields.io/badge/OpenCode-skill-171717?logo=opencode&amp;logoColor=white"></a>
-    <a href="#agent-skill"><img alt="Claude skill available" src="https://img.shields.io/badge/Claude-skill-171717?logo=claude&amp;logoColor=white"></a>
+    <a href="#agent-skill"><img alt="OpenCode skill available" src="https://img.shields.io/badge/OpenCode-skill-000000?logo=opencode&amp;labelColor=000000&amp;logoColor=white"></a>
+    <a href="#agent-skill"><img alt="Claude skill available" src="https://img.shields.io/badge/Claude-skill-D97757?logo=claude&amp;labelColor=9B482E&amp;logoColor=white"></a>
     <a href="#agent-skill"><img alt="Codex skill available" src="assets/codex-skill.svg"></a>
   </p>
 </div>
@@ -41,20 +41,23 @@ Run `showme update` to upgrade. On Linux or macOS, add `~/.local/bin` to your PA
 
 ## Try it
 
-Run these commands from a checkout of this repository.
+Ask your agent to use the installed skill:
 
-| To see | Command |
-| --- | --- |
-| Before and after screenshots | `showme image examples/session-review/before.png examples/session-review/after.png` |
-| A research report with sources and data | `showme render examples/research/report.yaml --open` |
-| File changes compared with `HEAD` | `showme diff --layout split` |
-| A full session review | `showme render examples/session-review/report.yaml --open` |
+```text
+Use the show-me skill to review this session.
+```
 
-Make a local change before trying the diff. Reports are saved in `.showme/reports/`. Run `showme browse` to reopen them or add `--portable` when generating a report to get a shareable HTML file.
+The agent generates an HTML report of the session. Reports are saved in `.showme/reports/`; run `showme browse` to reopen them.
 
 ## Agent skill
 
-Install the bundled skill so your agent can generate session reviews and write research reports with the included HTML reading theme. [Read the skill](skills/show-me/SKILL.md).
+Give your agent the repository link and ask it to install Show Me and its skill:
+
+```text
+Install Show Me and its skill for this agent from https://github.com/Flanor-Studio/show-me
+```
+
+You can also install the bundled skill yourself after installing the binary. The skill generates session reviews and research reports with the included HTML reading theme. [Read the skill](skills/show-me/SKILL.md).
 
 ```sh
 showme skill install opencode
