@@ -9,7 +9,9 @@
     <a href="https://github.com/Flanor-Studio/show-me/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Flanor-Studio/show-me?logo=github"></a>
     <a href="https://github.com/Flanor-Studio/show-me/actions/workflows/ci.yml"><img alt="CI build status" src="https://github.com/Flanor-Studio/show-me/actions/workflows/ci.yml/badge.svg"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
-    <a href="#agent-skill"><img alt="OpenCode skill available" src="https://img.shields.io/badge/OpenCode-skill-171717"></a>
+    <a href="#agent-skill"><img alt="OpenCode skill available" src="https://img.shields.io/badge/OpenCode-skill-171717?logo=opencode&amp;logoColor=white"></a>
+    <a href="#agent-skill"><img alt="Claude skill available" src="https://img.shields.io/badge/Claude-skill-171717?logo=claude&amp;logoColor=white"></a>
+    <a href="#agent-skill"><img alt="Codex skill available" src="assets/codex-skill.svg"></a>
   </p>
 </div>
 
@@ -56,6 +58,8 @@ Install the bundled skill so your agent can generate session reviews and write r
 
 ```sh
 showme skill install opencode
+# For Claude
+showme skill install claude
 # For Codex
 showme skill install codex
 ```
