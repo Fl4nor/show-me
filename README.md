@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <img alt="Show Me" src="assets/logo-light.png" width="260">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/pixel-eye-dark.png">
+    <img alt="Show Me" src="assets/pixel-eye-light.png" width="260">
   </picture>
   <p>
     <a href="https://go.dev/"><img alt="Built with Go" src="https://img.shields.io/badge/Go-00ADD8?logo=go&amp;logoColor=white"></a>
