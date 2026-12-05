@@ -9,9 +9,9 @@
     <a href="https://github.com/Flanor-Studio/show-me/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Flanor-Studio/show-me?logo=github"></a>
     <a href="https://github.com/Flanor-Studio/show-me/actions/workflows/ci.yml"><img alt="CI build status" src="https://github.com/Flanor-Studio/show-me/actions/workflows/ci.yml/badge.svg"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
-    <a href="#agent-skill"><img alt="OpenCode skill available" src="https://img.shields.io/badge/OpenCode-skill-000000?logo=opencode&amp;labelColor=000000&amp;logoColor=white"></a>
-    <a href="#agent-skill"><img alt="Claude skill available" src="https://img.shields.io/badge/Claude-skill-D97757?logo=claude&amp;labelColor=9B482E&amp;logoColor=white"></a>
-    <a href="#agent-skill"><img alt="Codex skill available" src="assets/codex-skill.svg"></a>
+    <a href="#install"><img alt="OpenCode skill available" src="https://img.shields.io/badge/OpenCode-skill-000000?logo=opencode&amp;labelColor=000000&amp;logoColor=white"></a>
+    <a href="#install"><img alt="Claude skill available" src="https://img.shields.io/badge/Claude-skill-D97757?logo=claude&amp;labelColor=9B482E&amp;logoColor=white"></a>
+    <a href="#install"><img alt="Codex skill available" src="assets/codex-skill.svg"></a>
   </p>
 </div>
 
@@ -38,27 +38,6 @@ irm https://raw.githubusercontent.com/Flanor-Studio/show-me/main/install.ps1 | i
 ```
 
 Run `showme update` to upgrade. On Linux or macOS, add `~/.local/bin` to your PATH if your shell can’t find `showme`.
-
-### Agent skill
-
-Give your agent the repository link and ask it to install Show Me and its skill:
-
-```text
-Install Show Me and its skill for this agent from https://github.com/Flanor-Studio/show-me
-```
-
-You can also install the bundled skill yourself after installing the binary. The skill generates session reviews and research reports with the included HTML reading theme. [Read the skill](skills/show-me/SKILL.md).
-
-```sh
-showme skill install opencode
-# For Claude
-showme skill install claude
-# For Codex
-showme skill install codex
-```
-
-Run `showme help skill` for other supported agents and project-local installs.
-
 
 ## Try it
 
